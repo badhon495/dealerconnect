@@ -1,0 +1,132 @@
+# plan.md — DealerConnect build plan
+
+Standing rules, stack and architecture are in `CLAUDE.md`. This file is the ordered task list.
+Tick `[x]` when a task is done (analyze clean + tests green). Don't skip ahead.
+
+**Timeline:** 21 Dec → 27 Dec 2026 build. 28 Dec: application sent (deadline 31 Dec).
+**Priority labels:** `MUST` = needed for the demo. `NICE` = only if the MUSTs in that phase are done and on schedule.
+
+---
+
+## Definition of done (whole project)
+
+A reviewer can, in under 3 minutes, using the hosted web demo:
+1. Log in with demo credentials shown on the login screen.
+2. Open a dealer, "teleport" to it via the debug panel, and check in (and see a check-in rejected when too far away).
+3. Build an order by scanning or typing SKUs.
+4. Turn the network **off** in the debug panel, place an order, see it queued as *Pending*.
+5. Turn the network **on**, see it sync and get an ERP order number (VBELN).
+6. Trigger a credit-limit rejection and see the reason plus "Edit & resubmit".
+7. Turn on "timeout after commit", place an order, and see that retries **don't** create a duplicate.
+
+Plus: Android APK in GitHub Releases, a README that explains the sync design, and a 2-minute demo video.
+
+---
+
+## Phase 0 — Project setup (Day 1, 21 Dec) — MUST
+
+- [x] 0.1 `flutter create --org com.example --platforms android,web dealerconnect`; confirm it runs on Chrome and Android. (Project created in repo root as `dealerconnect`; not run-verified this session per task constraints.)
+- [x] 0.2 Add the packages listed in CLAUDE.md §2 via `flutter pub add`. Add `build_runner`, `drift_dev`, `mocktail` as dev deps.
+- [x] 0.3 `analysis_options.yaml`: `flutter_lints` plus `prefer_const_constructors`, `prefer_final_locals`, `always_declare_return_types`, `avoid_print`, `require_trailing_commas`.
+- [x] 0.4 Create the folder structure from CLAUDE.md §3 (empty files only where needed).
+- [ ] 0.5 `app/`: `App` widget with `ProviderScope`, Material 3 theme (one neutral seed color), go_router with placeholder routes: `/login`, `/dealers`, `/dealers/:id`, `/orders`, `/orders/new`, `/orders/:id`, `/reports`, `/debug`.
+- [ ] 0.6 `core/utils/logger.dart`, `core/utils/money.dart` (paisa ↔ `৳` formatting) with tests.
+- [ ] 0.7 `.gitignore` covers keystores, `google-services.json`, `.env`, coverage. Initial commit.
+- [ ] 0.8 **[HUMAN]** Create a public GitHub repo `dealerconnect` and push.
+
+## Phase 1 — Data foundation (Day 1–2, 21–22 Dec) — MUST
+
+- [ ] 1.1 drift tables: `dealers`, `products`, `orders`, `order_lines`, `visits`, `payments`, `outbox_entries`, `sync_meta` (last pulled at). Money columns are `int` paisa.
+- [ ] 1.2 DAOs with **stream** queries for lists/details used by the UI.
+- [ ] 1.3 Web setup for drift (`sqlite3.wasm`, `drift_worker.js` in `web/`). **Verify persistence on Chrome now** — reload the page and confirm data is still there.
+- [ ] 1.4 Seed data in `core/erp/seed/`: ~15 dealers across Dhaka areas (Uttara, Mirpur, Dhanmondi, Gulshan, Mohammadpur, Badda, Jatrabari, Savar, Gazipur…) with plausible lat/lng, credit limits and outstanding balances. Make at least 2 dealers close to their credit limit for the rejection demo. ~20 invented paint products with SKU, description, unit (L / KG / PC), price, and a QR payload equal to the SKU.
+- [ ] 1.5 `core/erp/odata.dart`: helpers to wrap/unwrap `{"d": {"results": [...]}}` and `{"d": {...}}`.
+- [ ] 1.6 `ErpApi` interface: `fetchDealers()`, `fetchProducts()`, `submitOrder(dto, idempotencyKey)`, `submitVisit(...)`, `submitPayment(...)`, `login(...)`, `refreshToken(...)`. Doc comments describe how each would map to a real SAP Gateway service.
+- [ ] 1.7 `DebugSettings` (Riverpod `Notifier`): `networkOnline`, `failureRate`, `latencyRange`, `timeoutAfterCommit`, `mockLocation`. Persist to shared prefs or the DB.
+- [ ] 1.8 `FakeErpApi` implementing everything in CLAUDE.md §4 (latency, offline, random failures, timeout-after-commit, idempotency map, credit-limit rejection).
+- [ ] 1.9 DTOs + mappers (SAP field names → domain). Unit tests for each mapper, including missing/odd fields.
+- [ ] 1.10 Tests for `FakeErpApi`: idempotent resubmit returns same VBELN; credit-limit rejection; offline throws network error.
+
+## Phase 2 — Auth, dealers, products (Day 2–3, 22–23 Dec) — MUST
+
+- [ ] 2.1 Auth: login screen (demo credentials printed on screen), `AuthRepository`, token stored via secure storage (in-memory on web). go_router redirect when logged out.
+- [ ] 2.2 dio client + `AuthInterceptor` with refresh-on-401 flow (exercised against the fake; document that it's for the real API). Unit test the interceptor's single refresh for concurrent 401s.
+- [ ] 2.3 Dealer list: search by name/area, shows outstanding vs credit limit bar, pull-to-refresh triggers sync.
+- [ ] 2.4 Dealer detail: info, credit usage, recent orders from local DB, buttons "Check in" and "New order".
+- [ ] 2.5 Product catalogue (picker used by the order screen), searchable.
+- [ ] 2.6 Loading / empty / error / offline states on all three screens. Widget test for dealer list (renders seeded data, search filters).
+
+## Phase 3 — Orders + offline sync engine (Day 3–4, 23–24 Dec) — MUST (core of the project)
+
+- [ ] 3.1 New order screen: dealer pre-selected, add lines via product picker or scan (Phase 4) or manual SKU, edit quantities, live total, credit-limit **warning** (client-side, soft) before submit.
+- [ ] 3.2 Submitting an order: one drift transaction writes `orders`, `order_lines` and an `outbox_entries` row; `clientOrderId` = uuid v4.
+- [ ] 3.3 `SyncEngine` per CLAUDE.md §5: single-flight, oldest-first, error classification, backoff with jitter via injected `Clock`, reset stuck `syncing` on startup, push-then-pull.
+- [ ] 3.4 Sync triggers: app start, resume (`AppLifecycleListener`), connectivity regained, manual, 60 s foreground timer.
+- [ ] 3.5 Order list with status chips: Pending / Syncing / Synced (VBELN) / Retrying (next attempt time) / Rejected (reason).
+- [ ] 3.6 Rejected order → "Edit & resubmit" creates a new outbox entry for the edited order (new `clientOrderId`, old one stays rejected for audit).
+- [ ] 3.7 Global sync badge in the app bar (pending count, tap → "Sync now"), last-synced timestamp.
+- [ ] 3.8 **SyncEngine tests (all required):**
+  - [ ] order created offline stays `pending`; syncs to `synced` with VBELN once online
+  - [ ] timeout-after-commit → retry → **exactly one** order exists in the fake ERP, same VBELN
+  - [ ] credit-limit rejection → `rejected`, not retried on next sync
+  - [ ] network failure → `retryableFailure`, `attempts` incremented, `nextAttemptAt` follows backoff (fake clock)
+  - [ ] two concurrent `syncNow()` calls → one actual run
+  - [ ] entry stuck in `syncing` at startup → reset to `pending`
+  - [ ] entries pushed in creation order
+  - [ ] order + outbox write is atomic (simulate failure mid-transaction → neither row exists)
+
+## Phase 4 — Field features (Day 5, 25 Dec) — MUST
+
+- [ ] 4.1 `LocationService` interface; `GeolocatorLocationService` (permission handling incl. denied-forever → open settings); `MockLocationService` driven by `DebugSettings.mockLocation`.
+- [ ] 4.2 Check-in: haversine distance to dealer; allowed within 200 m (configurable constant); stores a `visit` with coords, accuracy, timestamp; goes through the outbox like orders. Clear message when too far ("You are 3.4 km from this dealer").
+- [ ] 4.3 Unit tests: haversine against known distances; check-in accept/reject at boundary.
+- [ ] 4.4 QR scan screen with `mobile_scanner`: scan → look up SKU → add line (or "Unknown product" message). Manual SKU entry fallback always visible. Handle camera permission denied.
+- [ ] 4.5 Debug panel (`/debug`, reachable from a drawer item labelled "Demo controls"): network toggle, failure rate slider, timeout-after-commit switch, "Teleport to dealer…" picker, "Reset demo data" button.
+- [ ] 4.6 Printable QR sheet: a screen (or generated asset in `docs/`) showing QR codes for 5 SKUs so reviewers can test scanning on a phone.
+
+## Phase 5 — Payments, notifications, reports (Day 5–6, 25–26 Dec) — NICE
+
+- [ ] 5.1 `PaymentGateway` interface (`startPayment`, `confirm`, result as sealed class: success / cancelled / failed). `MockPaymentGateway` with a fake "mobile wallet" confirm sheet. Payment record goes through the outbox and reduces dealer outstanding on sync.
+- [ ] 5.2 README note on how a real bKash/Nagad tokenized checkout would plug in (create → redirect/webview → callback → execute → server-side verify). **No real gateway calls, no credentials.**
+- [ ] 5.3 `NotificationService`: local notification on Android when queued orders sync or get rejected; no-op on web (in-app snackbar instead).
+- [ ] 5.4 Reports screen: this week's order value by day (bar chart, `fl_chart`), top 5 dealers by value, pending vs synced counts — all from the local DB.
+- [ ] 5.5 **[HUMAN, optional]** Firebase Cloud Messaging: only if time remains. Requires the developer to create a Firebase project and run `flutterfire configure`. Skip without guilt.
+
+## Phase 6 — Polish & quality (Day 6, 26 Dec) — MUST
+
+- [ ] 6.1 Walk through the Definition of Done script above on Chrome and Android; fix anything that breaks.
+- [ ] 6.2 Responsive layout: on web/tablet width ≥ 900 px, dealer list + detail side by side.
+- [ ] 6.3 `flutter test --coverage`; aim for high coverage on `core/sync`, `core/erp`, mappers and utils (don't chase UI coverage).
+- [ ] 6.4 Remove dead code, TODOs that won't be done → move to README "Future work".
+- [ ] 6.5 App icon + name "DealerConnect" (generic icon, no real brands).
+
+## Phase 7 — Release & docs (Day 7, 27 Dec) — MUST
+
+- [ ] 7.1 GitHub Actions workflow: on push to `main` → `flutter analyze`, `flutter test`, build web, deploy to GitHub Pages. Separate job builds a release APK as an artifact.
+- [ ] 7.2 **[HUMAN]** Enable GitHub Pages (source: GitHub Actions). Confirm the demo URL loads and refresh on a deep link works.
+- [ ] 7.3 Android release signing: config reads keystore from env/`key.properties` (gitignored). **[HUMAN]** generate the keystore locally; attach the signed APK to a GitHub Release `v1.0.0`.
+- [ ] 7.4 README.md:
+  - one-paragraph pitch + demo link + APK link + video link at the top
+  - screenshots / GIF (sync flow)
+  - "3-minute reviewer tour" (the Definition of Done script)
+  - architecture diagram (Mermaid) and folder overview
+  - **Offline sync design** section: outbox, idempotency keys, error classification, backoff, why reads come from the local DB
+  - **Going to production with SAP** section: Gateway OData services, CSRF token handling, auth, pagination, what would change in `ErpApi`
+  - payments note (5.2), testing approach, known limitations (no iOS build, fake ERP, etc.), future work
+- [ ] 7.5 **[HUMAN]** Record a 2-minute screen video of the reviewer tour; link it in the README.
+- [ ] 7.6 Final pass: fresh clone → `flutter pub get` → `build_runner` → `flutter test` passes; README instructions are accurate.
+
+---
+
+## Out of scope (don't build)
+
+- Real SAP / Oracle / bKash / Nagad integration or credentials
+- iOS build and App Store setup
+- A separate backend server
+- Multi-user roles, admin panel, i18n (English only; note Bangla as future work)
+
+## Session log
+
+Claude Code: append one line per session — date, tasks completed, anything blocked.
+
+- 20 Dec 2026: Phase 0 tasks 0.1–0.4 ticked (0.1 project already in root; 0.2 packages, 0.3 lints, 0.4 folders). Analyze clean, tests pass. Kept `material_ui` from generated template because Flutter 3.50 analyzer deprecates `package:flutter/material.dart` in this environment.
