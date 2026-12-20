@@ -30,6 +30,17 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     return (select(orders)..where((t) => t.id.equals(id))).watchSingleOrNull();
   }
 
+  /// Reads the lines of [orderId] in insertion order.
+  ///
+  /// Used when rebuilding a list of orders, where one snapshot per order is
+  /// enough and a stream per order would be wasteful.
+  Future<List<OrderLine>> linesFor(String orderId) {
+    return (select(orderLines)
+          ..where((t) => t.orderId.equals(orderId))
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .get();
+  }
+
   /// Streams the lines of [orderId] in insertion order.
   Stream<List<OrderLine>> watchLines(String orderId) {
     return (select(orderLines)

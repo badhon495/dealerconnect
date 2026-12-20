@@ -89,3 +89,35 @@ drift imports) and a DTO under `data/` that maps one Gateway record:
 `FormatException` when missing/blank, optional text becomes `null`, amounts
 accept strings or numbers and default to 0 when SAP omits them, and coordinates
 become `null` when unparsable so one bad dealer never blocks the list.
+
+## Dealers, products and the app shell
+
+- `features/dealers/` — `DealerRepository` (domain) and `DealerRepositoryImpl`
+  (data): the UI streams dealers from the drift table (`watchDealers(query:)`,
+  `watchDealer(id)`); `pullFromErp()` fetches `DealerSet`, maps each record via
+  `DealerDto`, skips malformed records with a `log()` line instead of failing
+  the whole pull, and upserts the rest. Products follow the same pattern
+  (`watchProducts(query:)`, `findBySku`, `pullFromErp`).
+- `features/orders/` — read side only for now: `OrderRepository.watchOrdersForDealer`
+  rebuilds orders from `orders` + `order_lines` rows, newest first.
+- Screens (all read only from the local database; the network only fills it):
+  - `/dealers` (`DealerListScreen`) — search by name/area (the text is passed to
+    the drift stream), a credit-usage bar per dealer that turns the error colour
+    above 90%, pull-to-refresh via `refreshAllProvider` (pulls dealers +
+    products; Phase 3 swaps it for `SyncEngine.syncNow()`), and one automatic
+    pull when the dealer table is empty on first build.
+  - `/dealers/:id` (`DealerDetailScreen`) — dealer info, credit usage bar,
+    available credit, recent orders (status, total, date), "Check in"
+    (placeholder SnackBar until Phase 4) and "New order"
+    (`/orders/new?dealerId=<id>`). Unknown ids show "Dealer not found".
+  - `features/products/presentation/product_picker.dart` — `ProductPicker` and
+    `showProductPicker(context)`: a searchable bottom sheet over the local
+    catalogue that resolves to the chosen `Product` (used by the order screen
+    in Phase 3).
+  - `app/app_drawer.dart` — Drawer with Dealers, Orders, Reports, "Demo controls"
+    (`/debug`) and Log out, used on the main screens.
+- Every screen handles loading, empty, error + Retry, and offline pulls
+  (`NetworkException` shows an "Offline — showing saved data" SnackBar while the
+  saved rows stay on screen). `test/features/dealers/presentation/dealer_list_screen_test.dart`
+  covers rendering seeded dealers from an in-memory database and search
+  filtering.

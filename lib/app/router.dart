@@ -4,18 +4,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/login_screen.dart';
+import '../features/dealers/presentation/dealer_detail_screen.dart';
+import '../features/dealers/presentation/dealer_list_screen.dart';
+import 'app_drawer.dart';
 
 /// A temporary placeholder page shown at a route until the real feature
 /// screen is implemented.
 class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({super.key, required this.label});
+  const PlaceholderScreen({
+    super.key,
+    required this.label,
+    this.showDrawer = true,
+  });
 
-  /// Short label describing the route; shown in the page body.
+  /// Short label describing the route; shown in the app bar and body.
   final String label;
+
+  /// Whether to show the main navigation drawer; off for pushed sub-screens.
+  final bool showDrawer;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(body: Center(child: Text(label)));
+    return Scaffold(
+      appBar: AppBar(title: Text(label)),
+      drawer: showDrawer ? const AppDrawer() : null,
+      body: Center(child: Text('$label — coming soon')),
+    );
   }
 }
 
@@ -42,12 +56,12 @@ GoRouter createGoRouter({
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/dealers',
-        builder: (context, state) => const PlaceholderScreen(label: 'Dealers'),
+        builder: (context, state) => const DealerListScreen(),
       ),
       GoRoute(
         path: '/dealers/:id',
         builder: (context, state) =>
-            const PlaceholderScreen(label: 'Dealer detail'),
+            DealerDetailScreen(dealerId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/orders',
@@ -56,12 +70,12 @@ GoRouter createGoRouter({
       GoRoute(
         path: '/orders/new',
         builder: (context, state) =>
-            const PlaceholderScreen(label: 'New order'),
+            const PlaceholderScreen(label: 'New order', showDrawer: false),
       ),
       GoRoute(
         path: '/orders/:id',
         builder: (context, state) =>
-            const PlaceholderScreen(label: 'Order detail'),
+            const PlaceholderScreen(label: 'Order detail', showDrawer: false),
       ),
       GoRoute(
         path: '/reports',

@@ -1,0 +1,196 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/app_drawer.dart';
+import '../../../core/erp/api_exception.dart';
+import '../../../core/sync/refresh_all.dart';
+import '../../../core/utils/logger.dart';
+import '../../../core/widgets/state_views.dart';
+import '../data/dealer_repository_impl.dart';
+import '../domain/dealer.dart';
+import 'credit_usage_bar.dart';
+
+/// Dealers matching the search text; a new stream starts when the query changes.
+final dealerListProvider = StreamProvider.family<List<Dealer>, String>(
+  (ref, query) =>
+      ref.watch(dealerRepositoryProvider).watchDealers(query: query),
+  isAutoDispose: true,
+);
+
+/// Dealer list with search, credit utilisation and pull-to-refresh.
+class DealerListScreen extends ConsumerStatefulWidget {
+  /// Creates the dealer list screen.
+  const DealerListScreen({super.key});
+
+  @override
+  ConsumerState<DealerListScreen> createState() => _DealerListScreenState();
+}
+
+class _DealerListScreenState extends ConsumerState<DealerListScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+  bool _autoPullStarted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A fresh install has an empty table, so pull once after the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pullIfEmpty());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pullIfEmpty() async {
+    if (_autoPullStarted) {
+      return;
+    }
+    _autoPullStarted = true;
+    final List<Dealer> dealers;
+    try {
+      dealers = await ref.read(dealerRepositoryProvider).watchDealers().first;
+    } catch (error) {
+      // The list body already shows the stream error with a Retry action.
+      log('Could not check for dealers before first pull: $error');
+      return;
+    }
+    if (!mounted || dealers.isNotEmpty) {
+      return;
+    }
+    await _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      await ref.read(refreshAllProvider)();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_pullErrorMessage(error))));
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _query = value);
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    _onSearchChanged('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dealers = ref.watch(dealerListProvider(_query));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dealers')),
+      drawer: const AppDrawer(),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              key: const Key('dealer-search'),
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                hintText: 'Search by name or area',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: _clearSearch,
+                        icon: const Icon(Icons.close),
+                      ),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: _buildBody(dealers),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(AsyncValue<List<Dealer>> dealers) {
+    final list = dealers.value;
+    if (list == null) {
+      return _scrollable(
+        dealers.hasError
+            ? ErrorRetryView(
+                message: 'Could not load dealers from this device.',
+                onRetry: () => ref.invalidate(dealerListProvider(_query)),
+              )
+            : const LoadingView(),
+      );
+    }
+    if (list.isEmpty) {
+      return _scrollable(
+        const EmptyView(
+          message: 'No dealers yet — pull to refresh',
+          icon: Icons.storefront_outlined,
+        ),
+      );
+    }
+    return ListView.separated(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: list.length,
+      separatorBuilder: (context, index) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final dealer = list[index];
+        return ListTile(
+          key: Key('dealer-${dealer.dealerId}'),
+          title: Text(dealer.name),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 2),
+              Text(dealer.area ?? 'No area'),
+              const SizedBox(height: 8),
+              CreditUsageBar(dealer: dealer),
+              const SizedBox(height: 4),
+            ],
+          ),
+          isThreeLine: true,
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/dealers/${dealer.dealerId}'),
+        );
+      },
+    );
+  }
+
+  /// Keeps loading and empty states pull-to-refreshable.
+  Widget _scrollable(Widget child) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        Padding(padding: const EdgeInsets.only(top: 96), child: child),
+      ],
+    );
+  }
+}
+
+/// Maps a failed pull to a message; the saved rows stay on screen either way.
+String _pullErrorMessage(Object error) {
+  return switch (error) {
+    NetworkException() => 'Offline — showing saved data',
+    ApiTimeoutException() => 'Server timed out — showing saved data',
+    ServerException() => 'Server unavailable — showing saved data',
+    _ => 'Could not refresh — showing saved data',
+  };
+}
