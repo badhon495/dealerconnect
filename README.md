@@ -264,6 +264,10 @@ flutter build apk --release
 
 The hosted build uses `--base-href /dealerconnect/` because GitHub Pages serves from a sub-path; the router uses hash URLs (go_router's default), so refreshing a deep link does not 404.
 
+### CI
+
+`.github/workflows/ci.yml` runs on every push and pull request to `main` (and on demand). The `test` job regenerates the drift code and fails if the committed `*.g.dart` files are stale, then runs `flutter analyze` and `flutter test --coverage` (the lcov file is uploaded as an artifact). The `web` job builds the web app and, on pushes to `main`, the `deploy` job publishes it to GitHub Pages; the `apk` job builds a release APK and uploads it as the `dealerconnect-apk` artifact.
+
 ### Web assets for drift
 
 drift runs SQLite through WASM on web, so `web/` must contain two runtime files. They are committed and must match the resolved package versions (drift `2.36.0`, sqlite3 `3.9.3`). When those versions change, re-download both:

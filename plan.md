@@ -102,7 +102,7 @@ Plus: Android APK in GitHub Releases, a README that explains the sync design, an
 
 ## Phase 7 — Release & docs (Day 7, 27 Dec) — MUST
 
-- [ ] 7.1 GitHub Actions workflow: on push to `main` → `flutter analyze`, `flutter test`, build web, deploy to GitHub Pages. Separate job builds a release APK as an artifact.
+- [x] 7.1 GitHub Actions workflow: on push to `main` → `flutter analyze`, `flutter test`, build web, deploy to GitHub Pages. Separate job builds a release APK as an artifact.
 - [ ] 7.2 **[HUMAN]** Enable GitHub Pages (source: GitHub Actions). Confirm the demo URL loads and refresh on a deep link works.
 - [ ] 7.3 Android release signing: config reads keystore from env/`key.properties` (gitignored). **[HUMAN]** generate the keystore locally; attach the signed APK to a GitHub Release `v1.0.0`.
 - [x] 7.4 README.md:
@@ -150,3 +150,4 @@ Claude Code: append one line per session — date, tasks completed, anything blo
 - 21 Dec 2026 (reviewer): 6.5 generic paint-drop icon via `tool/gen_icons.py` (Pillow, dev-time) for Android mipmaps and web icons/favicon; app name "DealerConnect" on Android, web manifest and title. Wide split view verified at 1280×800 in headless Chrome.
 - 21 Dec 2026 (reviewer): 6.3 coverage (non-generated lines): core/sync 92.7%, core/erp 91.4%, mappers/DTOs 100%, core/utils 98.1%, overall 67%. Added sync classification tests (unauthorized stops the run, reply without VBELN retried, visit/payment retry and reject states) and MockLocationService tests. 199 tests.
 - 21 Dec 2026: Phase 7 task 7.4 ticked (README rewritten in reviewer order: pitch + placeholder links, screenshot placeholders, 3-minute tour mapped to the app's controls, Mermaid architecture + folder overview + stack, offline sync design with outbox/classification/backoff, SAP production notes, payments, testing, running locally, known limitations, future work). Docs only: no code changed; `flutter analyze` clean; `flutter test` not run because a build was running (per reviewer instruction).
+- 21 Dec 2026: Phase 7 task 7.1 ticked (`.github/workflows/ci.yml`: `test` job regenerates drift code and fails on a stale `lib/` diff, then analyze + `flutter test --coverage` with the lcov artifact; `web` job builds with the repo-name base href, deploys to Pages on `main` via a `deploy` job with the `pages` concurrency group and `github-pages` environment; `apk` job builds a release APK on Temurin 21 and uploads it as `dealerconnect-apk`, with a note that 7.3 adds signing. README CI note added). No commits per reviewer instruction. Analyze clean, 199 tests pass.
