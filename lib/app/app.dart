@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:dealerconnect/app/router.dart';
+import 'package:dealerconnect/core/sync/sync_triggers.dart';
 
 /// Root application widget.
 ///
@@ -16,6 +17,10 @@ class App extends ConsumerWidget {
       title: 'DealerConnect',
       theme: _buildTheme(),
       routerConfig: router,
+      // The triggers sit above every routed screen so they run once, not per
+      // page, and keep the 60 s timer in step with the app lifecycle.
+      builder: (context, child) =>
+          SyncLifecycle(child: child ?? const SizedBox.shrink()),
     );
   }
 }

@@ -11,6 +11,7 @@ import '../../../core/db/enums.dart';
 import '../../../core/utils/clock.dart';
 import '../domain/order.dart';
 import '../domain/order_repository.dart';
+import '../domain/order_summary.dart';
 import 'order_mapper.dart';
 
 /// [OrderRepository] backed by the local `orders`, `order_lines` and
@@ -55,6 +56,45 @@ class OrderRepositoryImpl implements OrderRepository {
       }
       return orderFromRows(row, await dao.linesFor(row.id));
     });
+  }
+
+  @override
+  Stream<List<OrderSummary>> watchOrderSummaries() {
+    return dao.watchAllWithSync().asyncMap((rows) async {
+      final summaries = <OrderSummary>[];
+      for (final row in rows) {
+        summaries.add(await _summaryFromRow(row));
+      }
+      return summaries;
+    });
+  }
+
+  @override
+  Stream<OrderSummary?> watchOrderSummary(String id) {
+    return dao
+        .watchByIdWithSync(id)
+        .asyncMap((row) async => row == null ? null : _summaryFromRow(row));
+  }
+
+  @override
+  Stream<Order?> watchReplacementFor(String orderId) {
+    return dao.watchReplacementFor(orderId).asyncMap((row) async {
+      if (row == null) {
+        return null;
+      }
+      return orderFromRows(row, await dao.linesFor(row.id));
+    });
+  }
+
+  /// Adds the lines, which the join does not fetch, to a joined order row.
+  Future<OrderSummary> _summaryFromRow(OrderSyncRow row) async {
+    final lines = await dao.linesFor(row.order.id);
+    return OrderSummary(
+      order: orderFromRows(row.order, lines),
+      dealerName: row.dealerName ?? row.order.dealerId,
+      attempts: row.outbox?.attempts ?? 0,
+      nextAttemptAt: row.outbox?.nextAttemptAt,
+    );
   }
 
   @override

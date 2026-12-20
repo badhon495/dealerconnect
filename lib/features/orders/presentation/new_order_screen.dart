@@ -1,3 +1,7 @@
+import '../../../core/sync/sync_engine.dart';
+
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,11 +34,16 @@ final newOrderDealerProvider = StreamProvider.family<Dealer?, String>(
 /// The cart lives in [NewOrderController]; this screen only renders it and
 /// applies the soft credit-limit warning (the ERP is still the authority).
 class NewOrderScreen extends ConsumerStatefulWidget {
-  /// Creates the screen; [dealerId] comes from `/orders/new?dealerId=...`.
-  const NewOrderScreen({super.key, this.dealerId});
+  /// Creates the screen; [dealerId] and [fromOrderId] come from
+  /// `/orders/new?dealerId=...&from=...`.
+  const NewOrderScreen({super.key, this.dealerId, this.fromOrderId});
 
   /// Pre-selected dealer (`KUNNR`); `null` shows a dealer dropdown instead.
   final String? dealerId;
+
+  /// Rejected order being edited; its lines preload the cart and the submitted
+  /// order is linked to it as the replacement.
+  final String? fromOrderId;
 
   @override
   ConsumerState<NewOrderScreen> createState() => _NewOrderScreenState();
@@ -50,6 +59,30 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
   void initState() {
     super.initState();
     _selectedDealerId = widget.dealerId;
+    final fromOrderId = widget.fromOrderId;
+    if (fromOrderId != null) {
+      // The cart provider is not readable safely before the first frame.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _preloadRejectedOrder(fromOrderId),
+      );
+    }
+  }
+
+  /// Copies the rejected order's lines into the cart so the rep edits rather
+  /// than retypes them; the dealer is filled in if the link omitted it.
+  Future<void> _preloadRejectedOrder(String orderId) async {
+    final Order? order;
+    try {
+      order = await ref.read(orderRepositoryProvider).watchOrder(orderId).first;
+    } catch (error) {
+      log('Could not load order $orderId for editing: $error');
+      return;
+    }
+    if (!mounted || order == null) {
+      return;
+    }
+    setState(() => _selectedDealerId ??= order!.dealerId);
+    ref.read(newOrderControllerProvider.notifier).loadLines(order.lines);
   }
 
   @override
@@ -60,6 +93,9 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Keep the auto-disposed cart alive while the dealer is still loading,
+    // otherwise lines preloaded for "Edit & resubmit" are dropped.
+    ref.watch(newOrderControllerProvider);
     final selectedDealerId = _selectedDealerId;
     return Scaffold(
       appBar: AppBar(
@@ -156,9 +192,14 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
         dealer.outstandingPaisa + totalPaisa - dealer.creditLimitPaisa;
     final exceedsCredit = totalPaisa > 0 && overByPaisa > 0;
 
+    final fromOrderId = widget.fromOrderId;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
+        if (fromOrderId != null) ...[
+          _ResubmitBanner(orderId: fromOrderId),
+          const SizedBox(height: 12),
+        ],
         _DealerSummaryCard(dealer: dealer),
         const SizedBox(height: 12),
         _buildAddLineCard(),
@@ -316,7 +357,18 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
     try {
       final order = await ref
           .read(orderRepositoryProvider)
-          .placeOrder(dealerId: dealer.dealerId, lines: lines);
+          .placeOrder(
+            dealerId: dealer.dealerId,
+            lines: lines,
+            replacesOrderId: widget.fromOrderId,
+          );
+      // Try to push right away; offline this just leaves the order queued.
+      unawaited(
+        ref.read(syncEngineProvider).syncNow().catchError((Object error) {
+          log('Sync after placing order failed: $error');
+          return const SyncReport();
+        }),
+      );
       if (!mounted) {
         return;
       }
@@ -335,6 +387,38 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
         const SnackBar(content: Text('Could not save the order — try again')),
       );
     }
+  }
+}
+
+/// Hint that this cart started from a rejected order.
+class _ResubmitBanner extends StatelessWidget {
+  const _ResubmitBanner({required this.orderId});
+
+  final String orderId;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const Key('new-order-resubmit-banner'),
+      color: colors.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(Icons.edit_outlined, color: colors.onTertiaryContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Replaces order ${shortOrderId(orderId)} — '
+                'the original stays in history.',
+                style: TextStyle(color: colors.onTertiaryContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

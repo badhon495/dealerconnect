@@ -6,6 +6,8 @@ part of 'orders_dao.dart';
 mixin _$OrdersDaoMixin on DatabaseAccessor<AppDatabase> {
   $OrdersTable get orders => attachedDatabase.orders;
   $OrderLinesTable get orderLines => attachedDatabase.orderLines;
+  $DealersTable get dealers => attachedDatabase.dealers;
+  $OutboxEntriesTable get outboxEntries => attachedDatabase.outboxEntries;
   OrdersDaoManager get managers => OrdersDaoManager(this);
 }
 
@@ -16,4 +18,8 @@ class OrdersDaoManager {
       $$OrdersTableTableManager(_db.attachedDatabase, _db.orders);
   $$OrderLinesTableTableManager get orderLines =>
       $$OrderLinesTableTableManager(_db.attachedDatabase, _db.orderLines);
+  $$DealersTableTableManager get dealers =>
+      $$DealersTableTableManager(_db.attachedDatabase, _db.dealers);
+  $$OutboxEntriesTableTableManager get outboxEntries =>
+      $$OutboxEntriesTableTableManager(_db.attachedDatabase, _db.outboxEntries);
 }

@@ -1,3 +1,5 @@
+import 'package:dealerconnect/core/debug/debug_settings.dart';
+import 'package:dealerconnect/core/erp/fake_erp_api.dart';
 import 'package:dealerconnect/core/db/app_database.dart' as database;
 import 'package:dealerconnect/features/orders/presentation/new_order_screen.dart';
 import 'package:drift/drift.dart' show Value;
@@ -59,16 +61,19 @@ void main() {
     await db.close();
   });
 
-  Widget wrap({String? dealerId}) {
+  Widget wrap({String? dealerId, String? from}) {
     final router = GoRouter(
-      initialLocation: dealerId == null
-          ? '/orders/new'
-          : '/orders/new?dealerId=$dealerId',
+      initialLocation: Uri(
+        path: '/orders/new',
+        queryParameters: {'dealerId': ?dealerId, 'from': ?from},
+      ).toString(),
       routes: [
         GoRoute(
           path: '/orders/new',
-          builder: (context, state) =>
-              NewOrderScreen(dealerId: state.uri.queryParameters['dealerId']),
+          builder: (context, state) => NewOrderScreen(
+            dealerId: state.uri.queryParameters['dealerId'],
+            fromOrderId: state.uri.queryParameters['from'],
+          ),
         ),
         GoRoute(
           path: '/orders/:id',
@@ -78,7 +83,15 @@ void main() {
       ],
     );
     return ProviderScope(
-      overrides: [database.appDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        database.appDatabaseProvider.overrideWithValue(db),
+        erpApiProvider.overrideWithValue(
+          FakeErpApi(
+            settings: () => const DebugSettings(),
+            delay: (_) async {},
+          ),
+        ),
+      ],
       child: MaterialApp.router(routerConfig: router),
     );
   }
@@ -222,6 +235,40 @@ void main() {
     await tester.tap(find.byKey(const Key('new-order-remove-DC-EXT-001')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('new-order-line-DC-EXT-001')), findsNothing);
+
+    await _disposeTree(tester);
+  });
+
+  testWidgets('Edit & resubmit preloads the rejected order lines', (
+    WidgetTester tester,
+  ) async {
+    await db.ordersDao.insertOrder(
+      database.OrdersCompanion.insert(
+        id: 'rejected-1',
+        dealerId: '0000100023',
+        status: 'rejected',
+        totalPaisa: 316000,
+        rejectionReason: const Value('Order exceeds credit limit'),
+        createdAt: updatedAt,
+        updatedAt: updatedAt,
+      ),
+    );
+    await db.ordersDao.insertLines([
+      database.OrderLinesCompanion.insert(
+        orderId: 'rejected-1',
+        sku: 'DC-EXT-004',
+        productName: 'MonsoonShield Exterior Emulsion 4L',
+        quantity: 2,
+        unitPricePaisa: 158000,
+        lineTotalPaisa: 316000,
+      ),
+    ]);
+
+    await tester.pumpWidget(wrap(dealerId: '0000100023', from: 'rejected-1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('MonsoonShield Exterior Emulsion 4L'), findsOneWidget);
+    expect(find.text('৳3,160.00'), findsWidgets);
 
     await _disposeTree(tester);
   });

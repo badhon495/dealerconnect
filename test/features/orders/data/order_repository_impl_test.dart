@@ -8,6 +8,7 @@ import 'package:dealerconnect/core/utils/clock.dart';
 import 'package:dealerconnect/features/orders/data/order_mapper.dart';
 import 'package:dealerconnect/features/orders/data/order_repository_impl.dart';
 import 'package:dealerconnect/features/orders/domain/order.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -230,4 +231,114 @@ void main() {
       expect(await repo.watchOrder('missing').first, isNull);
     },
   );
+
+  test(
+    'resubmitting a rejected order creates new ids and keeps the old one',
+    () async {
+      final repo = repository();
+      final original = await repo.placeOrder(
+        dealerId: '0000100024',
+        lines: const [emulsion],
+      );
+
+      // Simulate the ERP rejecting the original order.
+      await (db.update(
+        db.orders,
+      )..where((t) => t.id.equals(original.clientOrderId))).write(
+        const database.OrdersCompanion(
+          status: Value('rejected'),
+          rejectionReason: Value('Credit limit exceeded'),
+        ),
+      );
+      final originalOutbox = (await db.select(db.outboxEntries).getSingle());
+      await db.outboxDao.updateEntry(
+        originalOutbox.id,
+        const database.OutboxEntriesCompanion(
+          status: Value(OutboxStatus.rejected),
+          lastError: Value('Credit limit exceeded'),
+        ),
+      );
+
+      final replacement = await repo.placeOrder(
+        dealerId: '0000100024',
+        lines: const [emulsion, putty],
+        replacesOrderId: original.clientOrderId,
+      );
+
+      expect(replacement.clientOrderId, isNot(original.clientOrderId));
+      expect(replacement.replacesOrderId, original.clientOrderId);
+
+      final orderRows = await db.select(db.orders).get();
+      expect(orderRows, hasLength(2));
+      final oldRow = orderRows.singleWhere(
+        (row) => row.id == original.clientOrderId,
+      );
+      expect(oldRow.status, 'rejected');
+      expect(oldRow.rejectionReason, 'Credit limit exceeded');
+      final newRow = orderRows.singleWhere(
+        (row) => row.id == replacement.clientOrderId,
+      );
+      expect(newRow.status, 'pending');
+      expect(newRow.replacesOrderId, original.clientOrderId);
+
+      final outboxRows = await db.select(db.outboxEntries).get();
+      expect(outboxRows, hasLength(2));
+      expect(
+        outboxRows
+            .singleWhere((row) => row.entityId == original.clientOrderId)
+            .status,
+        OutboxStatus.rejected,
+      );
+      expect(
+        outboxRows
+            .singleWhere((row) => row.entityId == replacement.clientOrderId)
+            .status,
+        OutboxStatus.pending,
+      );
+
+      // The replacement is linked from both directions.
+      final replacementSeen = await repo
+          .watchReplacementFor(original.clientOrderId)
+          .first;
+      expect(replacementSeen?.clientOrderId, replacement.clientOrderId);
+    },
+  );
+
+  test('order summaries carry the dealer name and outbox attempt', () async {
+    final repo = repository();
+    await db.dealersDao.upsertAll([
+      database.DealersCompanion.insert(
+        id: '0000100024',
+        name: 'Mirpur Paint Palace',
+        creditLimitPaisa: 6000000,
+        outstandingPaisa: 0,
+        updatedAt: now,
+      ),
+    ]);
+    final placed = await repo.placeOrder(
+      dealerId: '0000100024',
+      lines: const [emulsion],
+    );
+    final outbox = await db.select(db.outboxEntries).getSingle();
+    await db.outboxDao.updateEntry(
+      outbox.id,
+      database.OutboxEntriesCompanion(
+        status: const Value(OutboxStatus.retryableFailure),
+        attempts: const Value(2),
+        nextAttemptAt: Value(now.add(const Duration(seconds: 30))),
+      ),
+    );
+
+    final summaries = await repo.watchOrderSummaries().first;
+    expect(summaries, hasLength(1));
+    final summary = summaries.single;
+    expect(summary.order.clientOrderId, placed.clientOrderId);
+    expect(summary.dealerName, 'Mirpur Paint Palace');
+    expect(summary.attempts, 2);
+    expect(summary.nextAttemptAt, now.add(const Duration(seconds: 30)));
+
+    final one = await repo.watchOrderSummary(placed.clientOrderId).first;
+    expect(one?.dealerName, 'Mirpur Paint Palace');
+    expect(one?.order.lines, hasLength(1));
+  });
 }

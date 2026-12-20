@@ -99,12 +99,17 @@ become `null` when unparsable so one bad dealer never blocks the list.
   the whole pull, and upserts the rest. Products follow the same pattern
   (`watchProducts(query:)`, `findBySku`, `pullFromErp`).
 - `features/orders/` — `OrderRepository` streams orders with their lines
-  (`watchOrdersForDealer`, `watchAllOrders`, `watchOrder`). `placeOrder` validates
-  the cart (non-empty, positive quantities), generates the `clientOrderId`
-  (uuid v4, the ERP idempotency key) once, and in one drift transaction inserts
-  the `orders` row (`pending`), all `order_lines` rows and a `pending`
-  `outbox_entries` row whose `payloadJson` is `orderToSapDto(order)`. Any failure
-  mid-transaction rolls the whole order back.
+  (`watchOrdersForDealer`, `watchAllOrders`, `watchOrder`) and enriched summaries
+  for the order screens (`watchOrderSummaries`, `watchOrderSummary`,
+  `watchReplacementFor`). A summary joins each order with its dealer name and
+  its outbox entry (attempts, `nextAttemptAt`) in one drift query. `placeOrder`
+  validates the cart (non-empty, positive quantities), generates the
+  `clientOrderId` (uuid v4, the ERP idempotency key) once, and in one drift
+  transaction inserts the `orders` row (`pending`), all `order_lines` rows and a
+  `pending` `outbox_entries` row whose `payloadJson` is `orderToSapDto(order)`.
+  Any failure mid-transaction rolls the whole order back. Passing
+  `replacesOrderId` links a resubmission to the rejected original without
+  touching the original's rows or outbox entry.
 - Screens (all read only from the local database; the network only fills it):
   - `/dealers` (`DealerListScreen`) — search by name/area (the text is passed to
     the drift stream), a credit-usage bar per dealer that turns the error colour
@@ -115,7 +120,18 @@ become `null` when unparsable so one bad dealer never blocks the list.
     available credit, recent orders (status, total, date), "Check in"
     (placeholder SnackBar until Phase 4) and "New order"
     (`/orders/new?dealerId=<id>`). Unknown ids show "Dealer not found".
-  - `/orders/new?dealerId=<id>` (`NewOrderScreen`) — the dealer is pre-selected
+  - `/orders` (`OrderListScreen`) — every order newest first with dealer name,
+    total and a status chip: Pending (grey), Syncing (blue + spinner), Synced
+    (`VBELN <n>`, green), Retrying (amber, attempt number and `next try
+    HH:mm:ss` from the outbox) and Rejected (red, ERP reason). The header shows
+    the last synced time; pull-to-refresh runs a sync.
+  - `/orders/:id` (`OrderDetailScreen`) — dealer, status chip, `VBELN`, created
+    time, total and lines. A rejected order gets a reason card with
+    "Edit & resubmit"; a resubmitted order links back to the original
+    ("Replaces order <8 chars>") and the original links forward
+    ("Resubmitted as <8 chars>").
+  - `/orders/new?dealerId=<id>&from=<rejectedId>` (`NewOrderScreen`) — the dealer
+    is pre-selected
     with name and available credit (opened without `dealerId` it shows a dealer
     dropdown from the local DB). Lines are added via `showProductPicker`, manual
     SKU entry (`ProductRepository.findBySku`, showing "Unknown product <sku>")
@@ -124,7 +140,10 @@ become `null` when unparsable so one bad dealer never blocks the list.
     its quantity. Live total via `formatPaisa`; a soft credit warning appears
     when outstanding + total exceeds the limit but submit stays enabled. Submit
     is disabled while the cart is empty; on success it shows "Order saved — will
-    sync when online" and goes to `/orders/<clientOrderId>`. Cart state lives in
+    sync when online" and goes to `/orders/<clientOrderId>`. With `from=` the
+    rejected order's lines preload the cart and submit passes
+    `replacesOrderId`, producing a new order and outbox entry while the
+    original stays rejected for audit. Cart state lives in
     `NewOrderController` (`Notifier<NewOrderState>`), unit-tested.
   - `features/products/presentation/product_picker.dart` — `ProductPicker` and
     `showProductPicker(context)`: a searchable bottom sheet over the local
@@ -167,11 +186,24 @@ become `null` when unparsable so one bad dealer never blocks the list.
 - **Pull after push**: only when the push phase did not hit a `NetworkException`,
   the engine pulls dealers then products and stores `last_synced_at`. Dealer
   balances therefore reflect just-synced orders.
-- **UI state**: `pendingCountProvider` streams the number of unsynced entries
-  and `lastSyncedAtProvider` streams the last successful pull timestamp. The
-  dealer list pull-to-refresh uses `SyncEngine.syncNow()`.
-- **Tests**: `test/core/sync/backoff_test.dart` and
-  `test/core/sync/sync_engine_test.dart` cover the Phase 3.8 list (offline →
+- **UI state**: `pendingCountProvider` streams the number of unsynced entries,
+  `lastSyncedAtProvider` streams the last successful pull timestamp, and
+  `isSyncingProvider` streams whether a run is in flight. `SyncStatusAction`
+  (app bar on the dealer and order screens) shows the pending badge, the
+  last-sync tooltip and a spinner while syncing; tapping it syncs and reports
+  the `SyncReport` in a SnackBar (`Synced 2 · 1 rejected`, `Offline — 3 waiting`,
+  `All up to date`). The dealer and order lists also refresh with a pull.
+- **Triggers** (`core/sync/sync_triggers.dart`): `SyncLifecycle` wraps the
+  router's child in `App`. When a session appears it calls
+  `recoverOnStartup()` then `syncNow()`; it syncs on every resume, every 60 s
+  while resumed (the timer is cancelled on pause/hide), and when connectivity
+  goes from none to connected (connectivity is a hint only). The period,
+  connectivity stream, sync and recovery functions are injectable for widget
+  tests.
+- **Tests**: `test/core/sync/backoff_test.dart`,
+  `test/core/sync/sync_engine_test.dart` and
+  `test/core/sync/sync_triggers_test.dart` cover the Phase 3.8 list (offline →
   synced, timeout-after-commit idempotency, credit-limit rejection, fake-clock
   backoff, concurrent calls, stuck-syncing recovery, creation order, atomic
-  order+outbox rollback and dealer-balance reflection after pull).
+  order+outbox rollback, dealer-balance reflection after pull) plus the
+  lifecycle timer/resume/connectivity triggers.

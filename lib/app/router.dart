@@ -7,6 +7,8 @@ import '../features/auth/presentation/login_screen.dart';
 import '../features/dealers/presentation/dealer_detail_screen.dart';
 import '../features/dealers/presentation/dealer_list_screen.dart';
 import '../features/orders/presentation/new_order_screen.dart';
+import '../features/orders/presentation/order_detail_screen.dart';
+import '../features/orders/presentation/order_list_screen.dart';
 import 'app_drawer.dart';
 
 /// A temporary placeholder page shown at a route until the real feature
@@ -66,17 +68,19 @@ GoRouter createGoRouter({
       ),
       GoRoute(
         path: '/orders',
-        builder: (context, state) => const PlaceholderScreen(label: 'Orders'),
+        builder: (context, state) => const OrderListScreen(),
       ),
       GoRoute(
         path: '/orders/new',
-        builder: (context, state) =>
-            NewOrderScreen(dealerId: state.uri.queryParameters['dealerId']),
+        builder: (context, state) => NewOrderScreen(
+          dealerId: state.uri.queryParameters['dealerId'],
+          fromOrderId: state.uri.queryParameters['from'],
+        ),
       ),
       GoRoute(
         path: '/orders/:id',
         builder: (context, state) =>
-            const PlaceholderScreen(label: 'Order detail', showDrawer: false),
+            OrderDetailScreen(orderId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/reports',

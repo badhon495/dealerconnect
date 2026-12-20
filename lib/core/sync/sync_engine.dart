@@ -75,6 +75,30 @@ class SyncEngine {
 
   Future<SyncReport>? _inFlight;
 
+  bool _syncing = false;
+
+  final StreamController<bool> _syncingController =
+      StreamController<bool>.broadcast();
+
+  /// Whether a sync run is in progress right now.
+  bool get isSyncingNow => _syncing;
+
+  /// Emits the current run state first, then every change.
+  ///
+  /// Replaying the current value means a listener that subscribes mid-run
+  /// still shows the spinner, not just listeners that were there at the start.
+  /// [Stream.multi] keeps the read and the subscription in one synchronous
+  /// step, so a run finishing right then cannot slip a `false` in between.
+  Stream<bool> get isSyncing => Stream<bool>.multi((controller) {
+    controller.add(_syncing);
+    final subscription = _syncingController.stream.listen(
+      controller.add,
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.onCancel = subscription.cancel;
+  });
+
   /// Pushes all due outbox entries, then pulls master data when allowed.
   ///
   /// Single-flight: if a run is in progress, later calls return the same
@@ -88,6 +112,8 @@ class SyncEngine {
     final completer = Completer<SyncReport>();
     final future = completer.future;
     _inFlight = future;
+    _syncing = true;
+    _syncingController.add(true);
     unawaited(_runAndComplete(completer));
     return future;
   }
@@ -116,6 +142,8 @@ class SyncEngine {
       completer.completeError(error, stackTrace);
     } finally {
       _inFlight = null;
+      _syncing = false;
+      _syncingController.add(false);
     }
   }
 
@@ -395,6 +423,11 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
 /// Live count of outbox entries still waiting for sync (app-bar badge).
 final pendingCountProvider = StreamProvider<int>((ref) {
   return ref.watch(appDatabaseProvider).outboxDao.watchPendingCount();
+});
+
+/// Whether a sync run is in progress (app-bar spinner).
+final isSyncingProvider = StreamProvider<bool>((ref) {
+  return ref.watch(syncEngineProvider).isSyncing;
 });
 
 /// Live timestamp of the last successful pull (the "last synced" label).

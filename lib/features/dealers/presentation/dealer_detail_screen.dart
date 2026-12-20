@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/sync_status_action.dart';
 import '../../../core/utils/date.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/state_views.dart';
@@ -43,6 +44,7 @@ class DealerDetailScreen extends ConsumerWidget {
             ? null
             : BackButton(onPressed: () => context.go('/dealers')),
         title: Text(dealer?.name ?? 'Dealer'),
+        actions: const [SyncStatusAction()],
       ),
       body: _buildBody(context, ref, dealerAsync, dealer),
     );

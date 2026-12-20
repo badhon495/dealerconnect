@@ -1,4 +1,5 @@
 import 'order.dart';
+import 'order_summary.dart';
 
 /// Read/write boundary for orders.
 ///
@@ -14,6 +15,16 @@ abstract class OrderRepository {
 
   /// Streams one order with its lines, or `null` when the id is unknown.
   Stream<Order?> watchOrder(String id);
+
+  /// Streams every order with its dealer name and outbox attempt info,
+  /// newest first; this is what the order list renders.
+  Stream<List<OrderSummary>> watchOrderSummaries();
+
+  /// Streams one order summary, or `null` when the id is unknown.
+  Stream<OrderSummary?> watchOrderSummary(String id);
+
+  /// Streams the order submitted to replace [orderId], if one exists.
+  Stream<Order?> watchReplacementFor(String orderId);
 
   /// Saves a new order locally and queues it for the ERP in one transaction.
   ///

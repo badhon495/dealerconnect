@@ -85,6 +85,12 @@ class NewOrderController extends Notifier<NewOrderState> {
     state = const NewOrderState();
   }
 
+  /// Replaces the cart with [lines]; used by "Edit & resubmit" to start from
+  /// the rejected order instead of an empty cart.
+  void loadLines(List<OrderLine> lines) {
+    state = NewOrderState(lines: List<OrderLine>.unmodifiable(lines));
+  }
+
   void _replaceQuantity(OrderLine line, int quantity) {
     state = NewOrderState(
       lines: [

@@ -1,3 +1,7 @@
+/// First eight characters of an order id, enough to tell orders apart in the
+/// UI (ids are uuids and too long to show whole).
+String shortOrderId(String id) => id.length <= 8 ? id : id.substring(0, 8);
+
 /// Where an order stands in the offline sync lifecycle.
 ///
 /// The stored name in `orders.status` is the enum name, so [byName] is the only

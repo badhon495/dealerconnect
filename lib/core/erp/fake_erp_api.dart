@@ -24,6 +24,7 @@ class FakeErpApi implements ErpApi {
     required this.settings,
     Random? random,
     Future<void> Function(Duration)? delay,
+    this.firstOrderNumber = 80000001,
   }) : _random = random ?? Random(),
        _delay = delay ?? Future<void>.delayed {
     reset();
@@ -34,6 +35,9 @@ class FakeErpApi implements ErpApi {
 
   /// Password shown on the login screen for the demo.
   static const String demoPassword = 'demo1234';
+
+  /// First sales document number handed out after [reset].
+  final int firstOrderNumber;
 
   /// Read on every call so the debug panel's toggles apply without a restart.
   final DebugSettings Function() settings;
@@ -49,7 +53,7 @@ class FakeErpApi implements ErpApi {
   final Map<String, String> _paymentNumbers = <String, String>{};
   final Set<String> _validRefreshTokens = <String>{};
 
-  int _nextOrderNumber = 80000001;
+  late int _nextOrderNumber;
   int _nextVisitNumber = 1;
   int _nextPaymentNumber = 1;
   int _nextAccessTokenNumber = 1;
@@ -65,7 +69,7 @@ class FakeErpApi implements ErpApi {
     _visitNumbers.clear();
     _paymentNumbers.clear();
     _validRefreshTokens.clear();
-    _nextOrderNumber = 80000001;
+    _nextOrderNumber = firstOrderNumber;
     _nextVisitNumber = 1;
     _nextPaymentNumber = 1;
     _nextAccessTokenNumber = 1;
@@ -325,5 +329,11 @@ class FakeErpApi implements ErpApi {
 
 /// The app's [ErpApi]; reads debug settings on demand so toggles apply live.
 final erpApiProvider = Provider<ErpApi>((ref) {
-  return FakeErpApi(settings: () => ref.read(debugSettingsProvider));
+  return FakeErpApi(
+    settings: () => ref.read(debugSettingsProvider),
+    // The fake forgets its state on reload while the device DB keeps old
+    // orders; a time-based start keeps VBELNs from repeating across sessions.
+    firstOrderNumber:
+        80000000 + DateTime.now().millisecondsSinceEpoch ~/ 1000 % 9000000,
+  );
 });

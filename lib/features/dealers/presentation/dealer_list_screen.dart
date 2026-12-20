@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_drawer.dart';
+import '../../../app/sync_status_action.dart';
 import '../../../core/erp/api_exception.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/utils/logger.dart';
@@ -98,7 +99,10 @@ class _DealerListScreenState extends ConsumerState<DealerListScreen> {
   Widget build(BuildContext context) {
     final dealers = ref.watch(dealerListProvider(_query));
     return Scaffold(
-      appBar: AppBar(title: const Text('Dealers')),
+      appBar: AppBar(
+        title: const Text('Dealers'),
+        actions: const [SyncStatusAction()],
+      ),
       drawer: const AppDrawer(),
       body: Column(
         children: [

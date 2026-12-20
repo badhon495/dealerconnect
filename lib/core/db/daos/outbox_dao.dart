@@ -16,7 +16,23 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   /// Drives the sync badge in the app bar.
   Stream<int> watchPendingCount() {
     final count = countAll();
-    final query = selectOnly(outboxEntries)
+    return _pendingCountQuery(count)
+        .map((row) => row.read(count) ?? 0)
+        .watchSingle();
+  }
+
+  /// One-shot count of entries that still need work.
+  ///
+  /// Used right after a sync to word the SnackBar summary ("3 waiting")
+  /// without subscribing to a stream.
+  Future<int> pendingCount() async {
+    final count = countAll();
+    final row = await _pendingCountQuery(count).getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  Selectable<TypedResult> _pendingCountQuery(Expression<int> count) {
+    return selectOnly(outboxEntries)
       ..addColumns([count])
       ..where(
         outboxEntries.status.isNotInValues([
@@ -24,7 +40,6 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
           OutboxStatus.rejected,
         ]),
       );
-    return query.map((row) => row.read(count) ?? 0).watchSingle();
   }
 
   /// Entries the sync engine may push at [now], oldest first.
