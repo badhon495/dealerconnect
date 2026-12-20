@@ -264,6 +264,19 @@ flutter build apk --release
 
 The hosted build uses `--base-href /dealerconnect/` because GitHub Pages serves from a sub-path; the router uses hash URLs (go_router's default), so refreshing a deep link does not 404.
 
+### Release signing
+
+`android/app/build.gradle.kts` signs release builds with the keystore named in `android/key.properties` (gitignored):
+
+```properties
+storeFile=/absolute/path/to/dealerconnect.jks
+storePassword=...
+keyAlias=dealerconnect
+keyPassword=...
+```
+
+In CI the same values can come from the `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` environment variables. Without either, release builds fall back to debug signing so pull-request builds still work. Never commit the keystore or `key.properties`.
+
 ### CI
 
 `.github/workflows/ci.yml` runs on every push and pull request to `main` (and on demand). The `test` job regenerates the drift code and fails if the committed `*.g.dart` files are stale, then runs `flutter analyze` and `flutter test --coverage` (the lcov file is uploaded as an artifact). The `web` job builds the web app and, on pushes to `main`, the `deploy` job publishes it to GitHub Pages; the `apk` job builds a release APK and uploads it as the `dealerconnect-apk` artifact.
