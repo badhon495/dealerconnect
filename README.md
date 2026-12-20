@@ -53,6 +53,15 @@ data).
 Demo login credentials (also shown on the login screen): `rep@demo.com` /
 `demo1234`.
 
+The fake ERP's state (its order ledger and dealer balances) lives in page
+memory, so a browser reload resets it while the device database keeps your
+orders. Order numbers start from a time-based value so a reload never reuses
+one. Run each demo flow (for example "timeout after commit") in one tab.
+
+To test QR scanning on a phone, print or open `docs/qr-sheet.png` (five demo
+SKUs; regenerate with `python3 tool/gen_qr_sheet.py`). The scan screen always
+offers manual SKU entry for devices without a usable camera.
+
 ## Authentication and networking
 
 - `features/auth/` — `AuthSession`/`AuthRepository` (domain), `AuthRepositoryImpl`
