@@ -47,3 +47,20 @@ survives a reload without an extra dependency.
 
 Demo login credentials (also shown on the login screen): `rep@demo.com` /
 `demo1234`.
+
+## Domain models and SAP mapping
+
+SAP field names (`KUNNR`, `MAKTX`, `NETPR`, ...) live only in the `data/` layer.
+Each feature has a plain immutable domain model under `domain/` (no Flutter or
+drift imports) and a DTO under `data/` that maps one Gateway record:
+
+| Feature | DTO | Mappers |
+|---|---|---|
+| Dealers | `DealerDto.fromSap` | `toDomain`, `toCompanion(updatedAt:)`, `dealerFromRow` |
+| Products | `ProductDto.fromSap` | `toDomain`, `toCompanion`, `productFromRow` |
+| Orders | `order_mapper.dart` | `orderToSapDto`, `parseOrderResponse`, `orderFromRows` |
+
+`core/erp/sap_fields.dart` holds the shared field readers: required text throws
+`FormatException` when missing/blank, optional text becomes `null`, amounts
+accept strings or numbers and default to 0 when SAP omits them, and coordinates
+become `null` when unparsable so one bad dealer never blocks the list.
