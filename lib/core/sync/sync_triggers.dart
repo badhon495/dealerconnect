@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_messenger.dart';
 import '../../features/auth/presentation/auth_controller.dart';
+import '../notifications/notification_service.dart';
 import '../utils/logger.dart';
 import 'sync_engine.dart';
 
@@ -84,6 +87,7 @@ class _SyncLifecycleState extends ConsumerState<SyncLifecycle> {
       _onConnectivity,
       onError: (Object error) => log('Connectivity stream failed: $error'),
     );
+    unawaited(_initNotifications());
     _setSignedIn(ref.read(authControllerProvider).value != null);
   }
 
@@ -139,8 +143,47 @@ class _SyncLifecycleState extends ConsumerState<SyncLifecycle> {
       if (report.error != null) {
         log('Sync finished with an error: ${report.error}');
       }
+      await _notify(report);
     } catch (error, stackTrace) {
       log('Sync failed: $error\n$stackTrace');
+    }
+  }
+
+  /// Reports a background sync that actually changed something.
+  ///
+  /// Android gets a local notification; web shows the same summary as an
+  /// in-app SnackBar through [appScaffoldMessengerKey]. A quiet run (nothing
+  /// pushed, nothing rejected) stays silent, and notification failures are
+  /// logged so they never break the sync itself.
+  Future<void> _notify(SyncReport report) async {
+    if (report.pushed == 0 && report.rejected == 0) {
+      return;
+    }
+    if (kIsWeb) {
+      final parts = <String>[
+        if (report.pushed > 0) '${report.pushed} synced',
+        if (report.rejected > 0) '${report.rejected} rejected',
+      ];
+      appScaffoldMessengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('Sync finished · ${parts.join(' · ')}')),
+      );
+      return;
+    }
+    try {
+      await ref
+          .read(notificationServiceProvider)
+          .showSyncResult(synced: report.pushed, rejected: report.rejected);
+    } catch (error, stackTrace) {
+      log('Sync notification failed: $error\n$stackTrace');
+    }
+  }
+
+  /// Prepares the platform notification channel once, ignoring failures.
+  Future<void> _initNotifications() async {
+    try {
+      await ref.read(notificationServiceProvider).init();
+    } catch (error, stackTrace) {
+      log('Notification setup failed: $error\n$stackTrace');
     }
   }
 

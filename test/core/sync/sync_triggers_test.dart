@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dealerconnect/core/notifications/notification_service.dart';
 import 'package:dealerconnect/core/sync/sync_engine.dart';
 import 'package:dealerconnect/core/sync/sync_triggers.dart';
 import 'package:dealerconnect/features/auth/data/auth_repository_impl.dart';
@@ -33,6 +34,25 @@ class _SignedInAuthRepository implements AuthRepository {
   Future<void> logout() async {}
 }
 
+/// Records what the lifecycle asks the platform to show.
+class _FakeNotificationService implements NotificationService {
+  final List<({int synced, int rejected})> results = [];
+  int inits = 0;
+
+  @override
+  Future<void> init() async {
+    inits++;
+  }
+
+  @override
+  Future<void> showSyncResult({
+    required int synced,
+    required int rejected,
+  }) async {
+    results.add((synced: synced, rejected: rejected));
+  }
+}
+
 void main() {
   /// Pumps [SyncLifecycle] with spies instead of the sync engine and plugins.
   Widget wrap({
@@ -40,10 +60,13 @@ void main() {
     required Future<SyncReport> Function() onSync,
     required Future<void> Function() onRecover,
     Duration period = const Duration(seconds: 5),
+    NotificationService? notifications,
   }) {
     return ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(_SignedInAuthRepository()),
+        if (notifications != null)
+          notificationServiceProvider.overrideWithValue(notifications),
       ],
       child: MaterialApp(
         home: SyncLifecycle(
@@ -172,6 +195,56 @@ void main() {
 
     expect(find.text('child'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await disposeTree(tester);
+  });
+
+  testWidgets('notifies after a background sync that pushed or rejected work', (
+    WidgetTester tester,
+  ) async {
+    final notifications = _FakeNotificationService();
+    final connectivity = StreamController<ConnectivityResult>.broadcast();
+    addTearDown(connectivity.close);
+
+    await tester.pumpWidget(
+      wrap(
+        connectivity: connectivity.stream,
+        notifications: notifications,
+        onSync: () async => const SyncReport(pushed: 2, rejected: 1),
+        onRecover: () async {},
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(notifications.inits, 1);
+    expect(notifications.results, [(synced: 2, rejected: 1)]);
+
+    await disposeTree(tester);
+  });
+
+  testWidgets('stays silent when a background sync changed nothing', (
+    WidgetTester tester,
+  ) async {
+    final notifications = _FakeNotificationService();
+    final connectivity = StreamController<ConnectivityResult>.broadcast();
+    addTearDown(connectivity.close);
+
+    await tester.pumpWidget(
+      wrap(
+        connectivity: connectivity.stream,
+        notifications: notifications,
+        onSync: () async => const SyncReport(),
+        onRecover: () async {},
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(notifications.inits, 1);
+    expect(notifications.results, isEmpty);
 
     await disposeTree(tester);
   });

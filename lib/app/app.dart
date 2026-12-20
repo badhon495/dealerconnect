@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dealerconnect/app/app_messenger.dart';
 import 'package:dealerconnect/app/router.dart';
 import 'package:dealerconnect/core/sync/sync_triggers.dart';
 
@@ -16,6 +17,9 @@ class App extends ConsumerWidget {
     return MaterialApp.router(
       title: 'DealerConnect',
       theme: _buildTheme(),
+      // Used by the sync lifecycle for web SnackBars; it sits above every
+      // route so a background sync can report from any screen.
+      scaffoldMessengerKey: appScaffoldMessengerKey,
       routerConfig: router,
       // The triggers sit above every routed screen so they run once, not per
       // page, and keep the 60 s timer in step with the app lifecycle.

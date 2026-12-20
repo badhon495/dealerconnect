@@ -10,6 +10,7 @@ import '../features/dealers/presentation/dealer_list_screen.dart';
 import '../features/orders/presentation/new_order_screen.dart';
 import '../features/orders/presentation/order_detail_screen.dart';
 import '../features/orders/presentation/order_list_screen.dart';
+import '../features/reports/presentation/reports_screen.dart';
 import 'app_drawer.dart';
 
 /// A temporary placeholder page shown at a route until the real feature
@@ -85,7 +86,7 @@ GoRouter createGoRouter({
       ),
       GoRoute(
         path: '/reports',
-        builder: (context, state) => const PlaceholderScreen(label: 'Reports'),
+        builder: (context, state) => const ReportsScreen(),
       ),
       GoRoute(path: '/debug', builder: (context, state) => const DebugScreen()),
     ],
