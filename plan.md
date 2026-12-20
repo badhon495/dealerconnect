@@ -29,9 +29,9 @@ Plus: Android APK in GitHub Releases, a README that explains the sync design, an
 - [x] 0.2 Add the packages listed in CLAUDE.md §2 via `flutter pub add`. Add `build_runner`, `drift_dev`, `mocktail` as dev deps.
 - [x] 0.3 `analysis_options.yaml`: `flutter_lints` plus `prefer_const_constructors`, `prefer_final_locals`, `always_declare_return_types`, `avoid_print`, `require_trailing_commas`.
 - [x] 0.4 Create the folder structure from CLAUDE.md §3 (empty files only where needed).
-- [ ] 0.5 `app/`: `App` widget with `ProviderScope`, Material 3 theme (one neutral seed color), go_router with placeholder routes: `/login`, `/dealers`, `/dealers/:id`, `/orders`, `/orders/new`, `/orders/:id`, `/reports`, `/debug`.
-- [ ] 0.6 `core/utils/logger.dart`, `core/utils/money.dart` (paisa ↔ `৳` formatting) with tests.
-- [ ] 0.7 `.gitignore` covers keystores, `google-services.json`, `.env`, coverage. Initial commit.
+- [x] 0.5 `app/`: `App` widget with `ProviderScope`, Material 3 theme (one neutral seed color), go_router with placeholder routes: `/login`, `/dealers`, `/dealers/:id`, `/orders`, `/orders/new`, `/orders/:id`, `/reports`, `/debug`.
+- [x] 0.6 `core/utils/logger.dart`, `core/utils/money.dart` (paisa ↔ `৳` formatting) with tests.
+- [x] 0.7 `.gitignore` covers keystores, `google-services.json`, `.env`, coverage. Initial commit.
 - [ ] 0.8 **[HUMAN]** Create a public GitHub repo `dealerconnect` and push.
 
 ## Phase 1 — Data foundation (Day 1–2, 21–22 Dec) — MUST
@@ -130,3 +130,4 @@ Plus: Android APK in GitHub Releases, a README that explains the sync design, an
 Claude Code: append one line per session — date, tasks completed, anything blocked.
 
 - 20 Dec 2026: Phase 0 tasks 0.1–0.4 ticked (0.1 project already in root; 0.2 packages, 0.3 lints, 0.4 folders). Analyze clean, tests pass. Kept `material_ui` from generated template because Flutter 3.50 analyzer deprecates `package:flutter/material.dart` in this environment.
+- 20 Dec 2026: Phase 0 tasks 0.5–0.7 ticked (App shell with Provider<GoRouter> + placeholder routes; core/utils logger + paisa money utils with tests; .gitignore keystores/env/coverage entries). Initial commit left to the reviewer.
