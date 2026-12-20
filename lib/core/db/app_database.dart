@@ -1,0 +1,64 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'daos/dealers_dao.dart';
+import 'daos/orders_dao.dart';
+import 'daos/outbox_dao.dart';
+import 'daos/payments_dao.dart';
+import 'daos/products_dao.dart';
+import 'daos/sync_meta_dao.dart';
+import 'daos/visits_dao.dart';
+import 'enums.dart';
+import 'tables.dart';
+
+part 'app_database.g.dart';
+
+/// Database that holds all DealerConnect tables.
+@DriftDatabase(
+  tables: [
+    Dealers,
+    Products,
+    Orders,
+    OrderLines,
+    Visits,
+    Payments,
+    OutboxEntries,
+    SyncMeta,
+  ],
+  daos: [
+    DealersDao,
+    ProductsDao,
+    OrdersDao,
+    OutboxDao,
+    VisitsDao,
+    PaymentsDao,
+    SyncMetaDao,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  /// Opens the database with the default connection from
+  /// [driftDatabase]: database name `dealerconnect`, sqlite3 wasm on web.
+  AppDatabase() : super(
+    driftDatabase(
+      name: 'dealerconnect',
+      web: DriftWebOptions(
+        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+        driftWorker: Uri.parse('drift_worker.js'),
+      ),
+    ),
+  );
+
+  /// Constructor for tests: opens the database with the given
+  /// [executor] instead of creating a real connection.
+  // ignore: use_super_parameters
+  AppDatabase.forTesting(QueryExecutor executor) : super(executor);
+
+  @override
+  int get schemaVersion => 1;
+}
+
+/// Provider that exposes the app's single [AppDatabase].
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  return AppDatabase();
+});

@@ -36,8 +36,8 @@ Plus: Android APK in GitHub Releases, a README that explains the sync design, an
 
 ## Phase 1 — Data foundation (Day 1–2, 21–22 Dec) — MUST
 
-- [ ] 1.1 drift tables: `dealers`, `products`, `orders`, `order_lines`, `visits`, `payments`, `outbox_entries`, `sync_meta` (last pulled at). Money columns are `int` paisa.
-- [ ] 1.2 DAOs with **stream** queries for lists/details used by the UI.
+- [x] 1.1 drift tables: `dealers`, `products`, `orders`, `order_lines`, `visits`, `payments`, `outbox_entries`, `sync_meta` (last pulled at). Money columns are `int` paisa.
+- [x] 1.2 DAOs with **stream** queries for lists/details used by the UI.
 - [ ] 1.3 Web setup for drift (`sqlite3.wasm`, `drift_worker.js` in `web/`). **Verify persistence on Chrome now** — reload the page and confirm data is still there.
 - [ ] 1.4 Seed data in `core/erp/seed/`: ~15 dealers across Dhaka areas (Uttara, Mirpur, Dhanmondi, Gulshan, Mohammadpur, Badda, Jatrabari, Savar, Gazipur…) with plausible lat/lng, credit limits and outstanding balances. Make at least 2 dealers close to their credit limit for the rejection demo. ~20 invented paint products with SKU, description, unit (L / KG / PC), price, and a QR payload equal to the SKU.
 - [ ] 1.5 `core/erp/odata.dart`: helpers to wrap/unwrap `{"d": {"results": [...]}}` and `{"d": {...}}`.
@@ -131,3 +131,4 @@ Claude Code: append one line per session — date, tasks completed, anything blo
 
 - 20 Dec 2026: Phase 0 tasks 0.1–0.4 ticked (0.1 project already in root; 0.2 packages, 0.3 lints, 0.4 folders). Analyze clean, tests pass. Kept `material_ui` from generated template because Flutter 3.50 analyzer deprecates `package:flutter/material.dart` in this environment.
 - 20 Dec 2026: Phase 0 tasks 0.5–0.7 ticked (App shell with Provider<GoRouter> + placeholder routes; core/utils logger + paisa money utils with tests; .gitignore keystores/env/coverage entries). Initial commit left to the reviewer.
+- 20 Dec 2026: Phase 1 tasks 1.1–1.2 ticked (build.yaml with drift text DateTimes for sub-second ordering; 7 DAOs registered in AppDatabase; DAO tests for dealer search, outbox due ordering and stuck-syncing reset). Analyze clean, tests pass.

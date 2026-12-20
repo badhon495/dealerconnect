@@ -1,0 +1,16 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'visits_dao.dart';
+
+// ignore_for_file: type=lint
+mixin _$VisitsDaoMixin on DatabaseAccessor<AppDatabase> {
+  $VisitsTable get visits => attachedDatabase.visits;
+  VisitsDaoManager get managers => VisitsDaoManager(this);
+}
+
+class VisitsDaoManager {
+  final _$VisitsDaoMixin _db;
+  VisitsDaoManager(this._db);
+  $$VisitsTableTableManager get visits =>
+      $$VisitsTableTableManager(_db.attachedDatabase, _db.visits);
+}
