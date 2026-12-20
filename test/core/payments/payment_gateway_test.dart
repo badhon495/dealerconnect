@@ -19,13 +19,12 @@ void main() {
             body: Center(
               child: FilledButton(
                 onPressed: () async {
-                  result = await MockPaymentGateway(
-                    random: Random(7),
-                  ).startPayment(
-                    context,
-                    amountPaisa: 125050,
-                    dealerName: 'Rahman Paint House',
-                  );
+                  result = await MockPaymentGateway(random: Random(7))
+                      .startPayment(
+                        context,
+                        amountPaisa: 125050,
+                        dealerName: 'Rahman Paint House',
+                      );
                 },
                 child: const Text('Pay'),
               ),
@@ -54,17 +53,10 @@ void main() {
   testWidgets('a valid wallet number and PIN produce a success reference', (
     tester,
   ) async {
-    final result = await runPayment(
-      tester,
-      wallet: '01712345678',
-      pin: '1234',
-    );
+    final result = await runPayment(tester, wallet: '01712345678', pin: '1234');
 
     expect(result, isA<PaymentSuccess>());
-    expect(
-      (result as PaymentSuccess).reference,
-      matches(RegExp(r'^MW\d{8}$')),
-    );
+    expect((result as PaymentSuccess).reference, matches(RegExp(r'^MW\d{8}$')));
   });
 
   testWidgets('PIN 0000 fails with an insufficient balance message', (

@@ -53,70 +53,66 @@ void main() {
     );
   }
 
-  test(
-    'recordPayment writes the payment and a pending outbox entry the fake ERP accepts',
-    () async {
-      final payment = await repository().recordPayment(
-        dealerId: '0000100024',
-        amountPaisa: 125050,
-        method: 'mobile_wallet',
-        reference: 'MW12345678',
-      );
+  test('recordPayment writes the payment and a pending outbox entry the fake ERP accepts', () async {
+    final payment = await repository().recordPayment(
+      dealerId: '0000100024',
+      amountPaisa: 125050,
+      method: 'mobile_wallet',
+      reference: 'MW12345678',
+    );
 
-      expect(payment.id, 'id-0');
-      expect(payment.dealerId, '0000100024');
-      expect(payment.amountPaisa, 125050);
-      expect(payment.method, 'mobile_wallet');
-      expect(payment.reference, 'MW12345678');
-      expect(payment.status, PaymentStatus.pending);
-      expect(payment.createdAt, now);
+    expect(payment.id, 'id-0');
+    expect(payment.dealerId, '0000100024');
+    expect(payment.amountPaisa, 125050);
+    expect(payment.method, 'mobile_wallet');
+    expect(payment.reference, 'MW12345678');
+    expect(payment.status, PaymentStatus.pending);
+    expect(payment.createdAt, now);
 
-      final paymentRow = await db.select(db.payments).getSingle();
-      expect(paymentRow.id, payment.id);
-      expect(paymentRow.dealerId, '0000100024');
-      expect(paymentRow.amountPaisa, 125050);
-      expect(paymentRow.method, 'mobile_wallet');
-      expect(paymentRow.reference, 'MW12345678');
-      expect(paymentRow.status, 'pending');
-      expect(paymentRow.createdAt, now);
+    final paymentRow = await db.select(db.payments).getSingle();
+    expect(paymentRow.id, payment.id);
+    expect(paymentRow.dealerId, '0000100024');
+    expect(paymentRow.amountPaisa, 125050);
+    expect(paymentRow.method, 'mobile_wallet');
+    expect(paymentRow.reference, 'MW12345678');
+    expect(paymentRow.status, 'pending');
+    expect(paymentRow.createdAt, now);
 
-      final outboxRow = await db.select(db.outboxEntries).getSingle();
-      expect(outboxRow.id, 'id-1');
-      expect(outboxRow.entityType, EntityType.payment);
-      expect(outboxRow.entityId, payment.id);
-      expect(outboxRow.status, OutboxStatus.pending);
-      expect(outboxRow.attempts, 0);
-      expect(outboxRow.createdAt, now);
-      expect(outboxRow.updatedAt, now);
+    final outboxRow = await db.select(db.outboxEntries).getSingle();
+    expect(outboxRow.id, 'id-1');
+    expect(outboxRow.entityType, EntityType.payment);
+    expect(outboxRow.entityId, payment.id);
+    expect(outboxRow.status, OutboxStatus.pending);
+    expect(outboxRow.attempts, 0);
+    expect(outboxRow.createdAt, now);
+    expect(outboxRow.updatedAt, now);
 
-      final payload = Map<String, Object?>.from(
-        jsonDecode(outboxRow.payloadJson) as Map,
-      );
-      expect(payload['KUNNR'], '0000100024');
-      expect(payload['ZZCLIENT_ID'], payment.id);
-      expect(payload['WRBTR'], '1250.50');
-      expect(payload['ZZREF'], 'MW12345678');
+    final payload = Map<String, Object?>.from(
+      jsonDecode(outboxRow.payloadJson) as Map,
+    );
+    expect(payload['KUNNR'], '0000100024');
+    expect(payload['ZZCLIENT_ID'], payment.id);
+    expect(payload['WRBTR'], '1250.50');
+    expect(payload['ZZREF'], 'MW12345678');
 
-      // The real boundary (FakeErpApi) must accept the stored payload as-is.
-      final api = FakeErpApi(
-        settings: () =>
-            const DebugSettings(minLatencyMs: 0, maxLatencyMs: 0),
-        delay: _noDelay,
-      );
-      final response = await api.submitPayment(
-        payload,
-        idempotencyKey: payment.id,
-      );
-      final entity = unwrapEntity(response);
-      expect(entity['ZZPAY_ID'], startsWith('PAY-'));
-      expect(entity['WRBTR'], '1250.50');
+    // The real boundary (FakeErpApi) must accept the stored payload as-is.
+    final api = FakeErpApi(
+      settings: () => const DebugSettings(minLatencyMs: 0, maxLatencyMs: 0),
+      delay: _noDelay,
+    );
+    final response = await api.submitPayment(
+      payload,
+      idempotencyKey: payment.id,
+    );
+    final entity = unwrapEntity(response);
+    expect(entity['ZZPAY_ID'], startsWith('PAY-'));
+    expect(entity['WRBTR'], '1250.50');
 
-      final watched = await repository()
-          .watchPaymentsForDealer('0000100024')
-          .first;
-      expect(watched.single.id, payment.id);
-    },
-  );
+    final watched = await repository()
+        .watchPaymentsForDealer('0000100024')
+        .first;
+    expect(watched.single.id, payment.id);
+  });
 
   test('a failing outbox insert rolls the payment back', () async {
     // A fixed id generator makes the outbox insert collide with this row.
