@@ -62,8 +62,7 @@ class DealerDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dealerAsync = ref.watch(dealerDetailProvider(dealerId));
-    final dealer = dealerAsync.value;
+    final dealer = ref.watch(dealerDetailProvider(dealerId)).value;
     return Scaffold(
       appBar: AppBar(
         // Opened from a deep link or a web refresh there is nothing to pop.
@@ -73,8 +72,25 @@ class DealerDetailScreen extends ConsumerWidget {
         title: Text(dealer?.name ?? 'Dealer'),
         actions: const [SyncStatusAction()],
       ),
-      body: _buildBody(context, ref, dealerAsync, dealer),
+      body: DealerDetailBody(dealerId: dealerId),
     );
+  }
+}
+
+/// The detail content without a [Scaffold], so the wide split view can embed it
+/// beside the dealer list.
+class DealerDetailBody extends ConsumerWidget {
+  /// Creates the embeddable detail body for [dealerId].
+  const DealerDetailBody({super.key, required this.dealerId});
+
+  /// SAP customer number (`KUNNR`) of the dealer to show.
+  final String dealerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dealerAsync = ref.watch(dealerDetailProvider(dealerId));
+    final dealer = dealerAsync.value;
+    return _buildBody(context, ref, dealerAsync, dealer);
   }
 
   Widget _buildBody(

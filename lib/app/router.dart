@@ -5,38 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../core/debug/debug_screen.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/login_screen.dart';
-import '../features/dealers/presentation/dealer_detail_screen.dart';
 import '../features/dealers/presentation/dealer_list_screen.dart';
 import '../features/orders/presentation/new_order_screen.dart';
 import '../features/orders/presentation/order_detail_screen.dart';
 import '../features/orders/presentation/order_list_screen.dart';
 import '../features/reports/presentation/reports_screen.dart';
-import 'app_drawer.dart';
-
-/// A temporary placeholder page shown at a route until the real feature
-/// screen is implemented.
-class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen({
-    super.key,
-    required this.label,
-    this.showDrawer = true,
-  });
-
-  /// Short label describing the route; shown in the app bar and body.
-  final String label;
-
-  /// Whether to show the main navigation drawer; off for pushed sub-screens.
-  final bool showDrawer;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(label)),
-      drawer: showDrawer ? const AppDrawer() : null,
-      body: Center(child: Text('$label — coming soon')),
-    );
-  }
-}
 
 /// Bridges Riverpod's auth state to the [Listenable] go_router wants, so the
 /// router can be built once and still re-run its redirect on login/logout.
@@ -66,7 +39,7 @@ GoRouter createGoRouter({
       GoRoute(
         path: '/dealers/:id',
         builder: (context, state) =>
-            DealerDetailScreen(dealerId: state.pathParameters['id']!),
+            DealerDetailRoute(dealerId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/orders',

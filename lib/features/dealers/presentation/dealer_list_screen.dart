@@ -11,6 +11,10 @@ import '../../../core/widgets/state_views.dart';
 import '../data/dealer_repository_impl.dart';
 import '../domain/dealer.dart';
 import 'credit_usage_bar.dart';
+import 'dealer_detail_screen.dart';
+
+/// Width at which the dealer list and detail sit side by side.
+const double _splitBreakpoint = 900;
 
 /// Dealers matching the search text; a new stream starts when the query changes.
 final dealerListProvider = StreamProvider.family<List<Dealer>, String>(
@@ -20,12 +24,38 @@ final dealerListProvider = StreamProvider.family<List<Dealer>, String>(
 );
 
 /// Dealer list with search, credit utilisation and pull-to-refresh.
+///
+/// On screens at least [_splitBreakpoint] wide it also shows the detail of
+/// [selectedDealerId] (or a hint) beside the list.
 class DealerListScreen extends ConsumerStatefulWidget {
   /// Creates the dealer list screen.
-  const DealerListScreen({super.key});
+  const DealerListScreen({super.key, this.selectedDealerId});
+
+  /// Dealer shown in the detail pane on wide screens; `null` shows the hint.
+  final String? selectedDealerId;
 
   @override
   ConsumerState<DealerListScreen> createState() => _DealerListScreenState();
+}
+
+/// Route entry for `/dealers/:id`: a split view on wide screens, otherwise the
+/// plain detail screen pushed on top of the list (today's phone behaviour).
+class DealerDetailRoute extends StatelessWidget {
+  /// Creates the route widget for [dealerId].
+  const DealerDetailRoute({super.key, required this.dealerId});
+
+  /// SAP customer number (`KUNNR`) of the dealer to show.
+  final String dealerId;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth >= _splitBreakpoint
+          ? DealerListScreen(selectedDealerId: dealerId)
+          : DealerDetailScreen(dealerId: dealerId),
+    );
+  }
 }
 
 class _DealerListScreenState extends ConsumerState<DealerListScreen> {
@@ -104,42 +134,94 @@ class _DealerListScreenState extends ConsumerState<DealerListScreen> {
         actions: const [SyncStatusAction()],
       ),
       drawer: const AppDrawer(),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: TextField(
-              key: const Key('dealer-search'),
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onChanged: _onSearchChanged,
-              decoration: InputDecoration(
-                hintText: 'Search by name or area',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        onPressed: _clearSearch,
-                        icon: const Icon(Icons.close),
-                      ),
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: _buildBody(dealers),
-            ),
-          ),
-        ],
+      body: LayoutBuilder(
+        builder: (context, constraints) =>
+            constraints.maxWidth < _splitBreakpoint
+            ? _buildNarrowBody(dealers)
+            : _buildWideBody(dealers),
       ),
     );
   }
 
-  Widget _buildBody(AsyncValue<List<Dealer>> dealers) {
+  Widget _buildNarrowBody(AsyncValue<List<Dealer>> dealers) {
+    return Column(
+      children: [
+        _buildSearchField(),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: _buildBody(dealers, selectInPlace: false),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// List and detail side by side; selecting a dealer is a URL change, not a
+  /// push, so the detail pane is deep-linkable and survives a refresh.
+  Widget _buildWideBody(AsyncValue<List<Dealer>> dealers) {
+    final selectedDealerId = widget.selectedDealerId;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 380,
+          child: Column(
+            children: [
+              _buildSearchField(),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: _buildBody(dealers, selectInPlace: true),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const VerticalDivider(width: 1),
+        Expanded(
+          child: selectedDealerId == null
+              ? const Center(
+                  child: Text(
+                    'Select a dealer',
+                    key: Key('dealer-detail-empty'),
+                  ),
+                )
+              : DealerDetailBody(dealerId: selectedDealerId),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: TextField(
+        key: const Key('dealer-search'),
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        onChanged: _onSearchChanged,
+        decoration: InputDecoration(
+          hintText: 'Search by name or area',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: _clearSearch,
+                  icon: const Icon(Icons.close),
+                ),
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(
+    AsyncValue<List<Dealer>> dealers, {
+    required bool selectInPlace,
+  }) {
     final list = dealers.value;
     if (list == null) {
       return _scrollable(
@@ -181,7 +263,9 @@ class _DealerListScreenState extends ConsumerState<DealerListScreen> {
           ),
           isThreeLine: true,
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push('/dealers/${dealer.dealerId}'),
+          onTap: () => selectInPlace
+              ? context.go('/dealers/${dealer.dealerId}')
+              : context.push('/dealers/${dealer.dealerId}'),
         );
       },
     );

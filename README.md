@@ -129,10 +129,14 @@ become `null` when unparsable so one bad dealer never blocks the list.
     the drift stream), a credit-usage bar per dealer that turns the error colour
     above 90%, pull-to-refresh via `SyncEngine.syncNow()` (pushes the outbox and
     then pulls dealers + products), and one automatic sync when the dealer table
-    is empty on first build.
+    is empty on first build. At 900 px and wider the list sits in a fixed
+    380 px column with the selected dealer's detail beside it: selecting a
+    dealer updates `/dealers/:id` with `context.go` (no push), so a refresh or a
+    deep link keeps the selection, and the detail pane shows "Select a dealer"
+    until one is picked. Narrow screens still push the detail screen.
   - `/dealers/:id` (`DealerDetailScreen`) — dealer info, credit usage bar,
     available credit, recent orders and payments (status, total, date),
-    "Check in" (geofenced, Phase 4), "New order"
+    "Check in" (geofenced), "New order"
     (`/orders/new?dealerId=<id>`) and "Collect payment" (amount dialog in Taka,
     then the wallet sheet; see the Payments section). Unknown ids show
     "Dealer not found".
@@ -165,8 +169,7 @@ become `null` when unparsable so one bad dealer never blocks the list.
     `NewOrderController` (`Notifier<NewOrderState>`), unit-tested.
   - `features/products/presentation/product_picker.dart` — `ProductPicker` and
     `showProductPicker(context)`: a searchable bottom sheet over the local
-    catalogue that resolves to the chosen `Product` (used by the order screen
-    in Phase 3).
+    catalogue that resolves to the chosen `Product` (used by the order screen).
   - `app/app_drawer.dart` — Drawer with Dealers, Orders, Reports, "Demo controls"
     (`/debug`) and Log out, used on the main screens.
   - `/debug` (`core/debug/debug_screen.dart`) — the demo controls described
@@ -275,4 +278,26 @@ username/password) live only on the server because anything shipped in an app
 can be extracted; the app holds at most a short-lived payment id, and every
 amount/status it receives is re-verified server-side before a payment is
 accepted.
+
+## Future work
+
+Deliberately not built here; the interfaces and seams for most of them exist:
+
+- **iOS build and App Store release** — the code is platform-agnostic, but no
+  macOS machine was available, so only Android and web are built.
+- **Real SAP Gateway client** — `ErpApi` documents the OData services and
+  `core/network/` already has the Dio client (`dioProvider`) and the
+  `AuthInterceptor` with single-flight token refresh; the demo answers through
+  `FakeErpApi` in-process.
+- **Bangla localisation** — the UI is English only; a Bangla locale and
+  formatting (dates, Taka words) would go through `flutter_localizations`.
+- **Firebase Cloud Messaging push notifications** — only local Android
+  notifications exist today; FCM needs a Firebase project and
+  `flutterfire configure`.
+- **Persisting the fake ERP across reloads** — its ledger lives in page memory,
+  so a browser reload resets ERP-side state (the device database keeps the
+  orders). Persisting it would make multi-tab demos smoother.
+- **Server-side payment verification** — the wallet is a mock; a real
+  bKash/Nagad-style checkout needs a backend to create, execute and verify the
+  payment before it is recorded (see the Payments section).
 
