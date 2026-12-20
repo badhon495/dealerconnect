@@ -12,9 +12,7 @@ import 'mock_location_service.dart';
 final locationServiceProvider = Provider<LocationService>((ref) {
   final settings = ref.watch(debugSettingsProvider);
   if (settings.mockLocation != null) {
-    return MockLocationService(
-      settings: () => ref.read(debugSettingsProvider),
-    );
+    return MockLocationService(settings: () => ref.read(debugSettingsProvider));
   }
   return const GeolocatorLocationService();
 });

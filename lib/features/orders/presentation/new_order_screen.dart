@@ -13,6 +13,7 @@ import '../../dealers/data/dealer_repository_impl.dart';
 import '../../dealers/domain/dealer.dart';
 import '../../products/data/product_repository_impl.dart';
 import '../../products/presentation/product_picker.dart';
+import '../../products/presentation/scan_screen.dart';
 import '../data/order_repository_impl.dart';
 import '../domain/order.dart';
 import 'new_order_controller.dart';
@@ -340,12 +341,26 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
     ref.read(newOrderControllerProvider.notifier).addProduct(product);
   }
 
-  void _scan() {
-    // Phase 4 hook: the scanner screen resolves a SKU to a Product and calls
-    // NewOrderController.addProduct, exactly like _pickProduct above.
-    ScaffoldMessenger.of(
+  Future<void> _scan() async {
+    final scanned = await Navigator.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Scanner arrives in Phase 4')));
+    ).push<String>(MaterialPageRoute(builder: (context) => const ScanScreen()));
+    if (scanned == null || !mounted) {
+      return;
+    }
+    // The scan screen returns the raw payload; our labels encode the SKU.
+    final product = await ref
+        .read(productRepositoryProvider)
+        .findBySku(scanned);
+    if (!mounted) {
+      return;
+    }
+    if (product == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unknown product $scanned')));
+      return;
+    }
+    ref.read(newOrderControllerProvider.notifier).addProduct(product);
   }
 
   Future<void> _submit(Dealer dealer) async {

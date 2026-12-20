@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/debug/debug_screen.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/dealers/presentation/dealer_detail_screen.dart';
@@ -86,10 +87,7 @@ GoRouter createGoRouter({
         path: '/reports',
         builder: (context, state) => const PlaceholderScreen(label: 'Reports'),
       ),
-      GoRoute(
-        path: '/debug',
-        builder: (context, state) => const PlaceholderScreen(label: 'Debug'),
-      ),
+      GoRoute(path: '/debug', builder: (context, state) => const DebugScreen()),
     ],
   );
 }

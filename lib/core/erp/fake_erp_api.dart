@@ -25,6 +25,7 @@ class FakeErpApi implements ErpApi {
     Random? random,
     Future<void> Function(Duration)? delay,
     this.firstOrderNumber = 80000001,
+    this.ready,
   }) : _random = random ?? Random(),
        _delay = delay ?? Future<void>.delayed {
     reset();
@@ -41,6 +42,11 @@ class FakeErpApi implements ErpApi {
 
   /// Read on every call so the debug panel's toggles apply without a restart.
   final DebugSettings Function() settings;
+
+  /// Awaited before every call so persisted debug settings apply from the
+  /// first request after a launch.
+  final Future<void> Function()? ready;
+
   final Random _random;
   final Future<void> Function(Duration) _delay;
 
@@ -236,6 +242,7 @@ class FakeErpApi implements ErpApi {
 
   /// Simulates transport: latency first, then offline, then random 5xx.
   Future<void> _simulateCall() async {
+    await ready?.call();
     final current = settings();
     final min = current.minLatencyMs < 0 ? 0 : current.minLatencyMs;
     final max = current.maxLatencyMs < min ? min : current.maxLatencyMs;
@@ -331,6 +338,7 @@ class FakeErpApi implements ErpApi {
 final erpApiProvider = Provider<ErpApi>((ref) {
   return FakeErpApi(
     settings: () => ref.read(debugSettingsProvider),
+    ready: () => ref.read(debugSettingsProvider.notifier).ready,
     // The fake forgets its state on reload while the device DB keeps old
     // orders; a time-based start keeps VBELNs from repeating across sessions.
     firstOrderNumber:

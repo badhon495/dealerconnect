@@ -57,6 +57,28 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   int get schemaVersion => 1;
+
+  /// Deletes every business row (orders, lines, visits, payments, outbox,
+  /// dealers, products and sync metadata) in one transaction.
+  ///
+  /// [keepSyncMetaKey] survives the wipe so the demo controls (network,
+  /// failure rate, mock location) still apply after a reset. The caller is
+  /// expected to reset the in-memory fake ERP and sync again to repull seed
+  /// data.
+  Future<void> resetDemoData({String keepSyncMetaKey = 'debug_settings'}) {
+    return transaction(() async {
+      await delete(orderLines).go();
+      await delete(orders).go();
+      await delete(visits).go();
+      await delete(payments).go();
+      await delete(outboxEntries).go();
+      await delete(dealers).go();
+      await delete(products).go();
+      await (delete(
+        syncMeta,
+      )..where((row) => row.key.isNotIn([keepSyncMetaKey]))).go();
+    });
+  }
 }
 
 /// Provider that exposes the app's single [AppDatabase].

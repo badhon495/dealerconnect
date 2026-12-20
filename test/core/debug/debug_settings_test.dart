@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:dealerconnect/core/db/app_database.dart';
 import 'package:dealerconnect/core/debug/debug_settings.dart';
+import 'package:dealerconnect/core/erp/api_exception.dart';
+import 'package:dealerconnect/core/erp/fake_erp_api.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -152,6 +154,29 @@ void main() {
         expect(restored.networkOnline, isFalse);
         expect(restored.failureRate, 0.4);
         expect(restored.maxLatencyMs, 80);
+      },
+    );
+
+    test(
+      'the app ERP honours a saved offline switch on its first call',
+      () async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(db.close);
+        await db.syncMetaDao.writeValue(
+          DebugSettings.storageKey,
+          jsonEncode(const DebugSettings(networkOnline: false).toJson()),
+        );
+
+        // Fresh launch: the very first ERP call races the settings restore.
+        final container = ProviderContainer(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+        );
+        addTearDown(container.dispose);
+
+        await expectLater(
+          container.read(erpApiProvider).fetchDealers(),
+          throwsA(isA<NetworkException>()),
+        );
       },
     );
 

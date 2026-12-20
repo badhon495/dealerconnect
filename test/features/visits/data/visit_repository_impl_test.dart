@@ -96,64 +96,70 @@ void main() {
     );
   }
 
-  test('checkIn within the radius stores the visit and its outbox entry', () async {
-    final fix = _fixNorthOfDealer(199);
-    final repo = repository(location: _FakeLocationService(fix));
+  test(
+    'checkIn within the radius stores the visit and its outbox entry',
+    () async {
+      final fix = _fixNorthOfDealer(199);
+      final repo = repository(location: _FakeLocationService(fix));
 
-    final result = await repo.checkIn(_dealer);
+      final result = await repo.checkIn(_dealer);
 
-    expect(result, isA<CheckInAccepted>());
-    final visit = (result as CheckInAccepted).visit;
-    expect(visit.id, 'id-0');
-    expect(visit.dealerId, _dealer.dealerId);
-    expect(visit.status, VisitStatus.pending);
-    expect(visit.lat, fix.lat);
-    expect(visit.lng, fix.lng);
-    expect(visit.distanceM, closeTo(199, 1));
-    expect(visit.accuracyM, 5);
-    expect(visit.checkedInAt, now);
+      expect(result, isA<CheckInAccepted>());
+      final visit = (result as CheckInAccepted).visit;
+      expect(visit.id, 'id-0');
+      expect(visit.dealerId, _dealer.dealerId);
+      expect(visit.status, VisitStatus.pending);
+      expect(visit.lat, fix.lat);
+      expect(visit.lng, fix.lng);
+      expect(visit.distanceM, closeTo(199, 1));
+      expect(visit.accuracyM, 5);
+      expect(visit.checkedInAt, now);
 
-    final visitRow = await db.select(db.visits).getSingle();
-    expect(visitRow.id, visit.id);
-    expect(visitRow.dealerId, _dealer.dealerId);
-    expect(visitRow.status, 'pending');
-    expect(visitRow.checkedInAt, now);
-    expect(visitRow.distanceM, closeTo(199, 1));
+      final visitRow = await db.select(db.visits).getSingle();
+      expect(visitRow.id, visit.id);
+      expect(visitRow.dealerId, _dealer.dealerId);
+      expect(visitRow.status, 'pending');
+      expect(visitRow.checkedInAt, now);
+      expect(visitRow.distanceM, closeTo(199, 1));
 
-    final outboxRow = await db.select(db.outboxEntries).getSingle();
-    expect(outboxRow.id, 'id-1');
-    expect(outboxRow.entityType, EntityType.visit);
-    expect(outboxRow.entityId, visit.id);
-    expect(outboxRow.status, OutboxStatus.pending);
-    expect(outboxRow.attempts, 0);
+      final outboxRow = await db.select(db.outboxEntries).getSingle();
+      expect(outboxRow.id, 'id-1');
+      expect(outboxRow.entityType, EntityType.visit);
+      expect(outboxRow.entityId, visit.id);
+      expect(outboxRow.status, OutboxStatus.pending);
+      expect(outboxRow.attempts, 0);
 
-    final payload = Map<String, Object?>.from(
-      jsonDecode(outboxRow.payloadJson) as Map,
-    );
-    expect(payload['KUNNR'], _dealer.dealerId);
-    expect(payload['ZZCLIENT_ID'], visit.id);
-    expect(payload['ZZLAT'], visit.lat);
-    expect(payload['ZZLNG'], visit.lng);
-    expect(payload['ZZACC'], 5.0);
-    expect(payload['ZZDIST'], visit.distanceM);
-    expect(payload['ZZTIME'], now.toIso8601String());
+      final payload = Map<String, Object?>.from(
+        jsonDecode(outboxRow.payloadJson) as Map,
+      );
+      expect(payload['KUNNR'], _dealer.dealerId);
+      expect(payload['ZZCLIENT_ID'], visit.id);
+      expect(payload['ZZLAT'], visit.lat);
+      expect(payload['ZZLNG'], visit.lng);
+      expect(payload['ZZACC'], 5.0);
+      expect(payload['ZZDIST'], visit.distanceM);
+      expect(payload['ZZTIME'], now.toIso8601String());
 
-    final watched = await repo.watchVisitsForDealer(_dealer.dealerId).first;
-    expect(watched.single.id, visit.id);
-  });
+      final watched = await repo.watchVisitsForDealer(_dealer.dealerId).first;
+      expect(watched.single.id, visit.id);
+    },
+  );
 
-  test('checkIn just outside the radius is too far and writes nothing', () async {
-    final repo = repository(
-      location: _FakeLocationService(_fixNorthOfDealer(201)),
-    );
+  test(
+    'checkIn just outside the radius is too far and writes nothing',
+    () async {
+      final repo = repository(
+        location: _FakeLocationService(_fixNorthOfDealer(201)),
+      );
 
-    final result = await repo.checkIn(_dealer);
+      final result = await repo.checkIn(_dealer);
 
-    expect(result, isA<CheckInTooFar>());
-    expect((result as CheckInTooFar).distanceM, closeTo(201, 1));
-    expect(await db.select(db.visits).get(), isEmpty);
-    expect(await db.select(db.outboxEntries).get(), isEmpty);
-  });
+      expect(result, isA<CheckInTooFar>());
+      expect((result as CheckInTooFar).distanceM, closeTo(201, 1));
+      expect(await db.select(db.visits).get(), isEmpty);
+      expect(await db.select(db.outboxEntries).get(), isEmpty);
+    },
+  );
 
   test('a failing outbox insert rolls the visit back', () async {
     // A fixed id generator makes the outbox insert collide with this row.

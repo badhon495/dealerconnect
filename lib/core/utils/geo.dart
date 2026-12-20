@@ -14,10 +14,7 @@ double haversineMeters(double lat1, double lng1, double lat2, double lng2) {
   final sinLng = math.sin(dLng / 2);
   final a =
       sinLat * sinLat +
-      math.cos(_toRadians(lat1)) *
-          math.cos(_toRadians(lat2)) *
-          sinLng *
-          sinLng;
+      math.cos(_toRadians(lat1)) * math.cos(_toRadians(lat2)) * sinLng * sinLng;
   // asin is undefined past 1, which only happens through rounding.
   return 2 * earthRadiusMeters * math.asin(math.min(1, math.sqrt(a)));
 }

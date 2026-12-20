@@ -39,11 +39,16 @@ the DTO mappers parse realistic payloads. It simulates latency, offline mode,
 random 5xx failures, credit-limit rejections, and a "commit succeeded but the
 response timed out" mode that exists to prove the sync engine's idempotency.
 
-`core/debug/debug_settings.dart` holds the switches the debug panel (Phase 4)
-will drive: `networkOnline`, `failureRate`, `minLatencyMs`/`maxLatencyMs`,
+`core/debug/debug_settings.dart` holds the switches the `/debug` demo controls
+drive: `networkOnline`, `failureRate`, `minLatencyMs`/`maxLatencyMs`,
 `timeoutAfterCommit` and an optional `mockLocation`. Changes are persisted as
 JSON in the `sync_meta` table under the key `debug_settings`, so demo state
-survives a reload without an extra dependency.
+survives a reload without an extra dependency. `core/debug/debug_screen.dart`
+is the panel itself: Network (ERP reachable, failure-rate slider, timeout after
+commit), Location (teleport to a dealer, 3 km north of one, or back to real
+GPS) and Data (Sync now, and Reset demo data which wipes local business rows
+while keeping the controls, resets the in-memory fake ERP and repulls the seed
+data).
 
 Demo login credentials (also shown on the login screen): `rep@demo.com` /
 `demo1234`.
@@ -135,7 +140,9 @@ become `null` when unparsable so one bad dealer never blocks the list.
     with name and available credit (opened without `dealerId` it shows a dealer
     dropdown from the local DB). Lines are added via `showProductPicker`, manual
     SKU entry (`ProductRepository.findBySku`, showing "Unknown product <sku>")
-    or the Scan button (placeholder SnackBar until Phase 4). Each line has a
+    or the Scan button (`ScanScreen`, a full-screen `mobile_scanner` camera that
+    returns the first decoded value; manual SKU entry stays on screen for
+    web/permission-denied cases). Each line has a
     quantity stepper (minimum 1) and remove; adding an existing SKU increments
     its quantity. Live total via `formatPaisa`; a soft credit warning appears
     when outstanding + total exceeds the limit but submit stays enabled. Submit
@@ -151,6 +158,8 @@ become `null` when unparsable so one bad dealer never blocks the list.
     in Phase 3).
   - `app/app_drawer.dart` — Drawer with Dealers, Orders, Reports, "Demo controls"
     (`/debug`) and Log out, used on the main screens.
+  - `/debug` (`core/debug/debug_screen.dart`) — the demo controls described
+    above, opened from the drawer.
 - Every screen handles loading, empty, error + Retry, and offline pulls
   (`NetworkException` shows an "Offline — showing saved data" SnackBar while the
   saved rows stay on screen). `test/features/dealers/presentation/dealer_list_screen_test.dart`

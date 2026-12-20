@@ -136,10 +136,20 @@ class DebugSettingsNotifier extends Notifier<DebugSettings> {
   bool _disposed = false;
   bool _changed = false;
 
+  late Future<void> _ready;
+
+  /// Completes once the persisted settings were applied (or found missing).
+  ///
+  /// The fake ERP awaits it so a sync at app start honours a saved
+  /// "ERP unreachable" instead of the defaults.
+  Future<void> get ready => _ready;
+
   @override
   DebugSettings build() {
     ref.onDispose(() => _disposed = true);
-    Future<void>.microtask(_restore);
+    _ready = Future<void>.microtask(_restore).catchError((Object error) {
+      log('Failed to restore debug settings: $error');
+    });
     return const DebugSettings();
   }
 
