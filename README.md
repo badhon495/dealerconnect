@@ -48,6 +48,31 @@ survives a reload without an extra dependency.
 Demo login credentials (also shown on the login screen): `rep@demo.com` /
 `demo1234`.
 
+## Authentication and networking
+
+- `features/auth/` — `AuthSession`/`AuthRepository` (domain), `AuthRepositoryImpl`
+  (data: maps the OData token envelopes, persists the session via `TokenStorage`
+  and stamps expiry from the injected `Clock`), `AuthController` (Riverpod
+  `AsyncNotifier<AuthSession?>`; `build` restores the stored session) and
+  `LoginScreen` (demo credentials printed on screen, one-tap fill, loading and
+  error/offline messages).
+- `core/storage/token_storage.dart` — `SecureTokenStorage` (platform keystore via
+  `flutter_secure_storage`) on native, `InMemoryTokenStorage` on web.
+- `app/router.dart` — the router is created once; a small `ChangeNotifier`
+  bridged from `ref.listen(authControllerProvider)` refreshes it so redirects
+  send signed-out users to `/login` and signed-in users from `/login` to
+  `/dealers` (`initialLocation` is `/dealers`).
+- `core/network/dio_client.dart` — Dio client with a placeholder Gateway base
+  URL and debug-only `LogInterceptor` (via the shared `log()` wrapper).
+- `core/network/auth_interceptor.dart` — attaches `Authorization: Bearer <token>`
+  and, on HTTP 401, shares a single token refresh across concurrent requests,
+  then replays each request once (marked in `options.extra` so a second 401
+  cannot loop). If the refresh fails it calls `onSessionExpired` and passes the
+  401 on. **The demo ERP (`FakeErpApi`) is in-process, so no Dio request is made
+  during the demo**; this interceptor is what a real SAP Gateway client would
+  use, and it is covered by tests that drive it through a fake
+  `HttpClientAdapter`.
+
 ## Domain models and SAP mapping
 
 SAP field names (`KUNNR`, `MAKTX`, `NETPR`, ...) live only in the `data/` layer.

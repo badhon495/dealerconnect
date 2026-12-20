@@ -97,9 +97,8 @@ void main() {
       expect(parseOrderResponse(response), '0080000001');
       expect(api.orderCount, 1);
 
-      final dealer = unwrapList(
-        await api.fetchDealers(),
-      ).firstWhere((record) => record['KUNNR'] == '0000100024');
+      final dealer = unwrapList(await api.fetchDealers())
+          .firstWhere((record) => record['KUNNR'] == '0000100024');
       expect(dealer['SKFOR'], '214740.00');
     });
 
@@ -124,9 +123,7 @@ void main() {
   group('parseOrderResponse', () {
     test('reads a numeric VBELN as text', () {
       expect(
-        parseOrderResponse(
-          wrapEntity(<String, Object?>{'VBELN': 80000001}),
-        ),
+        parseOrderResponse(wrapEntity(<String, Object?>{'VBELN': 80000001})),
         '80000001',
       );
     });
@@ -211,7 +208,10 @@ void main() {
       );
 
       expect(order.status, OrderStatus.rejected);
-      expect(order.rejectionReason, 'CREDIT_LIMIT: order exceeds the credit limit');
+      expect(
+        order.rejectionReason,
+        'CREDIT_LIMIT: order exceeds the credit limit',
+      );
       expect(order.replacesOrderId, 'client-1');
       expect(order.erpOrderNumber, isNull);
       expect(order.lines, isEmpty);

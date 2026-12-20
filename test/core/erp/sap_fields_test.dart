@@ -67,14 +67,7 @@ void main() {
     });
 
     test('returns null for missing, blank or unparsable values', () {
-      for (final value in <Object?>[
-        null,
-        '',
-        '  ',
-        'east',
-        double.nan,
-        true,
-      ]) {
+      for (final value in <Object?>[null, '', '  ', 'east', double.nan, true]) {
         expect(sapCoordinate(value), isNull, reason: 'should ignore $value');
       }
     });

@@ -170,9 +170,8 @@ void main() {
   group('toCompanion and dealerFromRow', () {
     test('builds a dealers companion stamped with updatedAt', () {
       final updatedAt = DateTime.utc(2026, 12, 20, 10, 30);
-      final companion = DealerDto.fromSap(
-        seedDealers.first,
-      ).toCompanion(updatedAt: updatedAt);
+      final companion = DealerDto.fromSap(seedDealers.first)
+          .toCompanion(updatedAt: updatedAt);
 
       expect(companion.id.value, '0000100023');
       expect(companion.name.value, 'Rahman Paint House');
