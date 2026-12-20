@@ -39,15 +39,16 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   /// Opens the database with the default connection from
   /// [driftDatabase]: database name `dealerconnect`, sqlite3 wasm on web.
-  AppDatabase() : super(
-    driftDatabase(
-      name: 'dealerconnect',
-      web: DriftWebOptions(
-        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-        driftWorker: Uri.parse('drift_worker.js'),
-      ),
-    ),
-  );
+  AppDatabase()
+    : super(
+        driftDatabase(
+          name: 'dealerconnect',
+          web: DriftWebOptions(
+            sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+            driftWorker: Uri.parse('drift_worker.js'),
+          ),
+        ),
+      );
 
   /// Constructor for tests: opens the database with the given
   /// [executor] instead of creating a real connection.

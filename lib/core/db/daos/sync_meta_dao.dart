@@ -40,4 +40,22 @@ class SyncMetaDao extends DatabaseAccessor<AppDatabase>
   }
 
   DateTime? _parse(String? raw) => raw == null ? null : DateTime.tryParse(raw);
+
+  /// Reads an arbitrary metadata value, or `null` when the key is absent.
+  ///
+  /// Used by `DebugSettings` so demo toggles survive an app restart without
+  /// adding a dependency.
+  Future<String?> readValue(String key) async {
+    final row = await (select(
+      syncMeta,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
+    return row?.value;
+  }
+
+  /// Writes an arbitrary metadata value, replacing any existing row.
+  Future<void> writeValue(String key, String value) async {
+    await into(syncMeta).insertOnConflictUpdate(
+      SyncMetaCompanion.insert(key: key, value: Value(value)),
+    );
+  }
 }

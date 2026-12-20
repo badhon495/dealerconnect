@@ -30,3 +30,20 @@ sqlite3 `3.9.3`). When those versions change, re-download both:
 `AppDatabase` references them as `sqlite3.wasm` and `drift_worker.js` (relative
 URIs), so they are served next to `index.html`. `flutter build web` copies
 everything in `web/` into `build/web/` automatically.
+
+## Mock ERP and demo controls
+
+There is no real backend. `core/erp/fake_erp_api.dart` (`FakeErpApi`) implements
+the `ErpApi` interface in-process and returns SAP Gateway OData v2 envelopes, so
+the DTO mappers parse realistic payloads. It simulates latency, offline mode,
+random 5xx failures, credit-limit rejections, and a "commit succeeded but the
+response timed out" mode that exists to prove the sync engine's idempotency.
+
+`core/debug/debug_settings.dart` holds the switches the debug panel (Phase 4)
+will drive: `networkOnline`, `failureRate`, `minLatencyMs`/`maxLatencyMs`,
+`timeoutAfterCommit` and an optional `mockLocation`. Changes are persisted as
+JSON in the `sync_meta` table under the key `debug_settings`, so demo state
+survives a reload without an extra dependency.
+
+Demo login credentials (also shown on the login screen): `rep@demo.com` /
+`demo1234`.

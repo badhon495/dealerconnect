@@ -8,10 +8,4 @@ enum EntityType { order, visit, payment }
 ///
 /// The enum is stored in the database as its name (e.g. `pending`), which is
 /// the "name-based conversion" between the column text and the Dart enum.
-enum OutboxStatus {
-  pending,
-  syncing,
-  synced,
-  retryableFailure,
-  rejected,
-}
+enum OutboxStatus { pending, syncing, synced, retryableFailure, rejected }

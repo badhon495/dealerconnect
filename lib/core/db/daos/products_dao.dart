@@ -25,8 +25,9 @@ class ProductsDao extends DatabaseAccessor<AppDatabase>
 
   /// Looks up a product by its scanned SKU; `null` when unknown.
   Future<Product?> findBySku(String sku) {
-    return (select(products)..where((t) => t.sku.equals(sku)))
-        .getSingleOrNull();
+    return (select(
+      products,
+    )..where((t) => t.sku.equals(sku))).getSingleOrNull();
   }
 
   /// Inserts or replaces rows pulled from the ERP, keyed by SKU.

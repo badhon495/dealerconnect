@@ -48,9 +48,11 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   ///
   /// Called once at startup so no entry is lost to a crash.
   Future<int> resetStuckSyncing() {
-    return (update(outboxEntries)
-          ..where((t) => t.status.equalsValue(OutboxStatus.syncing)))
-        .write(const OutboxEntriesCompanion(status: Value(OutboxStatus.pending)));
+    return (update(
+      outboxEntries,
+    )..where((t) => t.status.equalsValue(OutboxStatus.syncing))).write(
+      const OutboxEntriesCompanion(status: Value(OutboxStatus.pending)),
+    );
   }
 
   /// Adds a new entry to the queue.
@@ -60,6 +62,8 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
 
   /// Applies [changes] to the entry with [id]; returns the number of rows.
   Future<int> updateEntry(String id, OutboxEntriesCompanion changes) {
-    return (update(outboxEntries)..where((t) => t.id.equals(id))).write(changes);
+    return (update(
+      outboxEntries,
+    )..where((t) => t.id.equals(id))).write(changes);
   }
 }

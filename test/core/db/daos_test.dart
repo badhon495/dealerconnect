@@ -173,11 +173,7 @@ void main() {
 
     test('resetStuckSyncing moves syncing entries back to pending', () async {
       await db.outboxDao.insertEntry(
-        entry(
-          id: 'stuck-1',
-          status: OutboxStatus.syncing,
-          createdAt: base,
-        ),
+        entry(id: 'stuck-1', status: OutboxStatus.syncing, createdAt: base),
       );
       await db.outboxDao.insertEntry(
         entry(

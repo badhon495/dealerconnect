@@ -12,8 +12,9 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
   /// Streams every order, newest first.
   Stream<List<Order>> watchAll() {
-    return (select(orders)..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
-        .watch();
+    return (select(
+      orders,
+    )..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).watch();
   }
 
   /// Streams one dealer's orders, newest first.
