@@ -90,10 +90,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Choose the dealer for this order'), findsOneWidget);
-    expect(
-      find.byKey(const Key('new-order-dealer-dropdown')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('new-order-dealer-dropdown')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('new-order-dealer-dropdown')));
     await tester.pumpAndSettle();
@@ -159,16 +156,11 @@ void main() {
     await tester.tap(find.byKey(const Key('new-order-add-sku')));
     await tester.pumpAndSettle();
 
-    expect(
-      find.byKey(const Key('new-order-line-DC-EXT-004')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('new-order-line-DC-EXT-004')), findsOneWidget);
     expect(find.byKey(const Key('new-order-total')), findsOneWidget);
     // 8 x ৳1,580 = ৳12,640 against ৳12,500 available credit.
     for (var i = 0; i < 7; i++) {
-      await tester.tap(
-        find.byKey(const Key('new-order-increment-DC-EXT-004')),
-      );
+      await tester.tap(find.byKey(const Key('new-order-increment-DC-EXT-004')));
       await tester.pump();
     }
     await tester.pumpAndSettle();
@@ -219,24 +211,17 @@ void main() {
     await tester.tap(find.byKey(const Key('new-order-add-sku')));
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.byKey(const Key('new-order-increment-DC-EXT-001')),
-    );
+    await tester.tap(find.byKey(const Key('new-order-increment-DC-EXT-001')));
     await tester.pumpAndSettle();
     expect(find.text('2'), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const Key('new-order-decrement-DC-EXT-001')),
-    );
+    await tester.tap(find.byKey(const Key('new-order-decrement-DC-EXT-001')));
     await tester.pumpAndSettle();
     expect(find.text('1'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('new-order-remove-DC-EXT-001')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const Key('new-order-line-DC-EXT-001')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('new-order-line-DC-EXT-001')), findsNothing);
 
     await _disposeTree(tester);
   });

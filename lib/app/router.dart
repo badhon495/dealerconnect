@@ -70,9 +70,8 @@ GoRouter createGoRouter({
       ),
       GoRoute(
         path: '/orders/new',
-        builder: (context, state) => NewOrderScreen(
-          dealerId: state.uri.queryParameters['dealerId'],
-        ),
+        builder: (context, state) =>
+            NewOrderScreen(dealerId: state.uri.queryParameters['dealerId']),
       ),
       GoRoute(
         path: '/orders/:id',

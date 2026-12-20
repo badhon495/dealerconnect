@@ -5,7 +5,8 @@ import '../../features/products/data/product_repository_impl.dart';
 
 /// Pulls dealer and product master data into the local database.
 ///
-/// Temporary until Phase 3: SyncEngine.syncNow() replaces this.
+/// Used by `SyncEngine.pull` after the outbox has been pushed, so dealer
+/// balances reflect just-synced orders and payments.
 final refreshAllProvider = Provider<Future<void> Function()>((ref) {
   return () async {
     await ref.read(dealerRepositoryProvider).pullFromErp();

@@ -60,20 +60,20 @@ Plus: Android APK in GitHub Releases, a README that explains the sync design, an
 
 - [x] 3.1 New order screen: dealer pre-selected, add lines via product picker or scan (Phase 4) or manual SKU, edit quantities, live total, credit-limit **warning** (client-side, soft) before submit.
 - [x] 3.2 Submitting an order: one drift transaction writes `orders`, `order_lines` and an `outbox_entries` row; `clientOrderId` = uuid v4.
-- [ ] 3.3 `SyncEngine` per CLAUDE.md §5: single-flight, oldest-first, error classification, backoff with jitter via injected `Clock`, reset stuck `syncing` on startup, push-then-pull.
+- [x] 3.3 `SyncEngine` per CLAUDE.md §5: single-flight, oldest-first, error classification, backoff with jitter via injected `Clock`, reset stuck `syncing` on startup, push-then-pull.
 - [ ] 3.4 Sync triggers: app start, resume (`AppLifecycleListener`), connectivity regained, manual, 60 s foreground timer.
 - [ ] 3.5 Order list with status chips: Pending / Syncing / Synced (VBELN) / Retrying (next attempt time) / Rejected (reason).
 - [ ] 3.6 Rejected order → "Edit & resubmit" creates a new outbox entry for the edited order (new `clientOrderId`, old one stays rejected for audit).
 - [ ] 3.7 Global sync badge in the app bar (pending count, tap → "Sync now"), last-synced timestamp.
-- [ ] 3.8 **SyncEngine tests (all required):**
-  - [ ] order created offline stays `pending`; syncs to `synced` with VBELN once online
-  - [ ] timeout-after-commit → retry → **exactly one** order exists in the fake ERP, same VBELN
-  - [ ] credit-limit rejection → `rejected`, not retried on next sync
-  - [ ] network failure → `retryableFailure`, `attempts` incremented, `nextAttemptAt` follows backoff (fake clock)
-  - [ ] two concurrent `syncNow()` calls → one actual run
-  - [ ] entry stuck in `syncing` at startup → reset to `pending`
-  - [ ] entries pushed in creation order
-  - [ ] order + outbox write is atomic (simulate failure mid-transaction → neither row exists)
+- [x] 3.8 **SyncEngine tests (all required):**
+  - [x] order created offline stays `pending`; syncs to `synced` with VBELN once online
+  - [x] timeout-after-commit → retry → **exactly one** order exists in the fake ERP, same VBELN
+  - [x] credit-limit rejection → `rejected`, not retried on next sync
+  - [x] network failure → `retryableFailure`, `attempts` incremented, `nextAttemptAt` follows backoff (fake clock)
+  - [x] two concurrent `syncNow()` calls → one actual run
+  - [x] entry stuck in `syncing` at startup → reset to `pending`
+  - [x] entries pushed in creation order
+  - [x] order + outbox write is atomic (simulate failure mid-transaction → neither row exists)
 
 ## Phase 4 — Field features (Day 5, 25 Dec) — MUST
 
@@ -139,3 +139,4 @@ Claude Code: append one line per session — date, tasks completed, anything blo
 - 20 Dec 2026: Phase 2 tasks 2.1, 2.2 ticked (`AuthSession`/`AuthRepository` + impl over `ErpApi` token envelopes and `Clock`; `TokenStorage` with secure native / in-memory web; `AuthController` restoring in `build`; `LoginScreen` with demo credentials + fill button, loading and error/offline messages; router created once with a `ref.listen` ChangeNotifier bridge redirecting `/login` ↔ `/dealers`, initial `/dealers`; Dio provider with placeholder base URL + debug `LogInterceptor`; `AuthInterceptor` with single shared refresh on concurrent 401s and one marked replay; tests for interceptor via fake `HttpClientAdapter`, repository/token storage, login screen widget, and router redirect/login flow). No commits per reviewer instruction. Analyze clean, 111 tests pass.
 - 20 Dec 2026: Phase 2 tasks 2.3–2.6 ticked (dealer/product/order-read repositories over drift + `pullFromErp` skipping malformed records with `log()`; `refreshAllProvider` pulling dealers + products with a Phase 3 note; `AppDrawer` with Dealers/Orders/Reports/Demo controls/Log out on main screens; `DealerListScreen` with stream search, credit bar (>90% error colour), pull-to-refresh and auto-pull when empty; `DealerDetailScreen` with credit card, recent orders, Check in placeholder and New order link; `ProductPicker`/`showProductPicker`; shared loading/empty/error+Retry views and offline SnackBar; `formatShortDate` util; widget test for dealer list + dealer repository unit test; updated `widget_test.dart` to use an in-memory DB and dispose the tree so drift's stream-cancel timer fires). No commits per reviewer instruction. Analyze clean, 119 tests pass.
 - 20 Dec 2026: Phase 3 tasks 3.1–3.2 ticked (`OrderRepository` gained `placeOrder`, `watchAllOrders`, `watchOrder`; `OrderRepositoryImpl` generates `clientOrderId` once via injectable uuid generator, validates lines, and writes order + lines + pending outbox entry with `orderToSapDto` payload in one drift transaction with injectable `Clock`; `OrdersDao.insertOrder`/`insertLines`; repository tests cover row/payload shape, FakeErpApi acceptance, rollback when the outbox insert collides, and ArgumentError validation. `NewOrderController`/`NewOrderState` cart notifier with unit tests; `NewOrderScreen` at `/orders/new?dealerId=..` with dealer card or dropdown, picker/SKU/Scan placeholder, quantity stepper, live total, soft credit warning and submit → SnackBar + `/orders/<id>`, plus widget tests; router wired). No commits per reviewer instruction. Analyze clean, 135 tests pass.
+- 20 Dec 2026: Phase 3 tasks 3.3 and 3.8 ticked (`core/sync/backoff.dart` half-jitter exponential backoff with 5 s base/5 min cap and tests; `core/sync/sync_engine.dart` single-flight `SyncEngine` with oldest-first push, per-entity failure classification, outbox+domain-row status updates in small transactions, retry backoff via injected `Clock`, `recoverOnStartup`, push-then-pull with `last_synced_at`, `syncEngineProvider` wired to `refreshAllProvider`, and `pendingCountProvider`/`lastSyncedAtProvider`; dealer list pull-to-refresh now calls `syncEngine.syncNow()`; `test/core/sync/sync_engine_test.dart` covers the full Phase 3.8 list including timeout-after-commit idempotency, credit rejection, fake-clock backoff, concurrent calls, stuck-syncing recovery, creation order, atomic order+outbox rollback and push-then-pull dealer balance reflection; README sync section added). No commits per reviewer instruction. Analyze clean, 151 tests pass.

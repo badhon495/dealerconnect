@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_drawer.dart';
 import '../../../core/erp/api_exception.dart';
-import '../../../core/sync/refresh_all.dart';
+import '../../../core/sync/sync_engine.dart';
 import '../../../core/utils/logger.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/dealer_repository_impl.dart';
@@ -66,7 +66,16 @@ class _DealerListScreenState extends ConsumerState<DealerListScreen> {
 
   Future<void> _refresh() async {
     try {
-      await ref.read(refreshAllProvider)();
+      final report = await ref.read(syncEngineProvider).syncNow();
+      if (!mounted) {
+        return;
+      }
+      final error = report.error;
+      if (error == null || report.pulled) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_pullErrorMessage(error))));
     } catch (error) {
       if (!mounted) {
         return;

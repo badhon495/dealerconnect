@@ -108,9 +108,9 @@ become `null` when unparsable so one bad dealer never blocks the list.
 - Screens (all read only from the local database; the network only fills it):
   - `/dealers` (`DealerListScreen`) — search by name/area (the text is passed to
     the drift stream), a credit-usage bar per dealer that turns the error colour
-    above 90%, pull-to-refresh via `refreshAllProvider` (pulls dealers +
-    products; Phase 3 swaps it for `SyncEngine.syncNow()`), and one automatic
-    pull when the dealer table is empty on first build.
+    above 90%, pull-to-refresh via `SyncEngine.syncNow()` (pushes the outbox and
+    then pulls dealers + products), and one automatic sync when the dealer table
+    is empty on first build.
   - `/dealers/:id` (`DealerDetailScreen`) — dealer info, credit usage bar,
     available credit, recent orders (status, total, date), "Check in"
     (placeholder SnackBar until Phase 4) and "New order"
@@ -137,3 +137,41 @@ become `null` when unparsable so one bad dealer never blocks the list.
   saved rows stay on screen). `test/features/dealers/presentation/dealer_list_screen_test.dart`
   covers rendering seeded dealers from an in-memory database and search
   filtering.
+
+## Offline sync
+
+- **Outbox** (`outbox_entries`): creating an order writes the order, its lines
+  and one `pending` outbox row in a single drift transaction. Each entry carries
+  the `clientOrderId` (uuid v4) as its idempotency key and the SAP-shaped JSON
+  payload, so retries reuse the same key and can never create a duplicate ERP
+  order.
+- **`SyncEngine.syncNow()`** (`core/sync/sync_engine.dart`) is single-flight:
+  concurrent callers await the same in-flight future. It pushes entries oldest
+  first, marks the entry and its domain row `syncing`, calls the matching
+  `ErpApi` method, then writes the outcome in a small transaction:
+  - success → outbox/order `synced` and the order stores the returned `VBELN`;
+  - network, timeout (including "timeout after commit"), 5xx or ambiguous
+    malformed response → `retryableFailure` / order `retrying`, `attempts + 1`,
+    and `nextAttemptAt = now + backoffDelay(attempts)`;
+  - `BusinessException` (e.g. credit limit) → `rejected` with the reason stored
+    on the outbox and the order; never retried automatically;
+  - `NetworkException` stops the push loop early and leaves the remaining
+    entries untouched; `UnauthorizedException` marks the current entry
+    retryable and stops pushing.
+- **Backoff** (`core/sync/backoff.dart`): `5 s * 2^(attempts - 1)` capped at
+  5 minutes, with half jitter in `[50%, 100%]` of the computed delay. All
+  timestamps come from the injected `Clock`, so tests advance time without
+  sleeping.
+- **Startup recovery**: `recoverOnStartup()` resets any outbox entry stuck in
+  `syncing` back to `pending` (and its domain row too).
+- **Pull after push**: only when the push phase did not hit a `NetworkException`,
+  the engine pulls dealers then products and stores `last_synced_at`. Dealer
+  balances therefore reflect just-synced orders.
+- **UI state**: `pendingCountProvider` streams the number of unsynced entries
+  and `lastSyncedAtProvider` streams the last successful pull timestamp. The
+  dealer list pull-to-refresh uses `SyncEngine.syncNow()`.
+- **Tests**: `test/core/sync/backoff_test.dart` and
+  `test/core/sync/sync_engine_test.dart` cover the Phase 3.8 list (offline →
+  synced, timeout-after-commit idempotency, credit-limit rejection, fake-clock
+  backoff, concurrent calls, stuck-syncing recovery, creation order, atomic
+  order+outbox rollback and dealer-balance reflection after pull).

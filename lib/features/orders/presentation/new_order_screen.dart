@@ -302,9 +302,9 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
   void _scan() {
     // Phase 4 hook: the scanner screen resolves a SKU to a Product and calls
     // NewOrderController.addProduct, exactly like _pickProduct above.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Scanner arrives in Phase 4')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Scanner arrives in Phase 4')));
   }
 
   Future<void> _submit(Dealer dealer) async {
