@@ -1,13 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/sync_status_action.dart';
+import '../../../core/location/location_providers.dart';
+import '../../../core/location/location_service.dart';
+import '../../../core/sync/sync_engine.dart';
 import '../../../core/utils/date.dart';
+import '../../../core/utils/geo.dart';
+import '../../../core/utils/logger.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../orders/data/order_repository_impl.dart';
 import '../../orders/domain/order.dart';
+import '../../visits/data/visit_repository_impl.dart';
+import '../../visits/domain/check_in_result.dart';
+import '../../visits/domain/visit.dart';
 import '../data/dealer_repository_impl.dart';
 import '../domain/dealer.dart';
 import 'credit_usage_bar.dart';
@@ -22,6 +32,13 @@ final dealerDetailProvider = StreamProvider.family<Dealer?, String>(
 final dealerOrdersProvider = StreamProvider.family<List<Order>, String>(
   (ref, dealerId) =>
       ref.watch(orderRepositoryProvider).watchOrdersForDealer(dealerId),
+  isAutoDispose: true,
+);
+
+/// The dealer's check-ins, newest first, read from the local database.
+final dealerVisitsProvider = StreamProvider.family<List<Visit>, String>(
+  (ref, dealerId) =>
+      ref.watch(visitRepositoryProvider).watchVisitsForDealer(dealerId),
   isAutoDispose: true,
 );
 
@@ -74,6 +91,8 @@ class DealerDetailScreen extends ConsumerWidget {
     }
 
     final ordersAsync = ref.watch(dealerOrdersProvider(dealerId));
+    final visits = ref.watch(dealerVisitsProvider(dealerId)).value;
+    final lastVisit = visits == null || visits.isEmpty ? null : visits.first;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -82,6 +101,16 @@ class DealerDetailScreen extends ConsumerWidget {
         _DealerCreditCard(dealer: dealer),
         const SizedBox(height: 16),
         _DealerActions(dealer: dealer),
+        if (lastVisit != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Last visit ${formatShortDate(lastVisit.checkedInAt)} '
+            '${formatClockTime(lastVisit.checkedInAt)} · ${lastVisit.status.name}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         Text('Recent orders', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -215,10 +244,120 @@ class _MoneyRow extends StatelessWidget {
 }
 
 /// "Check in" and "New order" actions for the dealer.
-class _DealerActions extends StatelessWidget {
+///
+/// Check-in is geofenced: the button asks the location service for a fix and
+/// only writes a visit within [checkInRadiusMeters] of the dealer.
+class _DealerActions extends ConsumerStatefulWidget {
   const _DealerActions({required this.dealer});
 
   final Dealer dealer;
+
+  @override
+  ConsumerState<_DealerActions> createState() => _DealerActionsState();
+}
+
+class _DealerActionsState extends ConsumerState<_DealerActions> {
+  bool _checkingIn = false;
+
+  Future<void> _checkIn() async {
+    if (_checkingIn) {
+      return;
+    }
+    setState(() => _checkingIn = true);
+    try {
+      final result = await ref
+          .read(visitRepositoryProvider)
+          .checkIn(widget.dealer);
+      if (!mounted) {
+        return;
+      }
+      _showResult(result);
+    } catch (error, stackTrace) {
+      log('Check-in failed: $error\n$stackTrace');
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Check-in failed — try again')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _checkingIn = false);
+      }
+    }
+  }
+
+  void _showResult(CheckInResult result) {
+    final messenger = ScaffoldMessenger.of(context);
+    switch (result) {
+      case CheckInAccepted(:final visit):
+        // Try to push right away; offline this just leaves the visit queued.
+        unawaited(
+          ref.read(syncEngineProvider).syncNow().catchError((Object error) {
+            log('Sync after check-in failed: $error');
+            return const SyncReport();
+          }),
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Checked in (${formatDistance(visit.distanceM ?? 0)} from dealer)',
+            ),
+          ),
+        );
+      case CheckInTooFar(:final distanceM):
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'You are ${formatDistance(distanceM)} from this dealer — '
+              'move within ${formatDistance(checkInRadiusMeters)} to check in',
+            ),
+          ),
+        );
+      case CheckInNoLocation(:final location):
+        _showLocationProblem(messenger, location);
+      case CheckInDealerHasNoCoordinates():
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('This dealer has no coordinates on record'),
+          ),
+        );
+    }
+  }
+
+  void _showLocationProblem(
+    ScaffoldMessengerState messenger,
+    LocationResult location,
+  ) {
+    switch (location) {
+      case LocationPermissionDenied():
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Location permission denied')),
+        );
+      case LocationPermissionDeniedForever():
+        messenger.showSnackBar(
+          SnackBar(
+            content: const Text('Location permission is blocked'),
+            action: SnackBarAction(
+              label: 'Open settings',
+              onPressed: () {
+                unawaited(ref.read(locationServiceProvider).openSettings());
+              },
+            ),
+          ),
+        );
+      case LocationServiceDisabled():
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Location services are off')),
+        );
+      case LocationUnavailable(:final message):
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+      case LocationFix():
+        messenger.showSnackBar(
+          const SnackBar(content: Text('No location available')),
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -227,13 +366,15 @@ class _DealerActions extends StatelessWidget {
         Expanded(
           child: OutlinedButton.icon(
             key: const Key('dealer-check-in'),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Coming in Phase 4')),
-              );
-            },
-            icon: const Icon(Icons.location_on_outlined),
-            label: const Text('Check in'),
+            onPressed: _checkingIn ? null : _checkIn,
+            icon: _checkingIn
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.location_on_outlined),
+            label: Text(_checkingIn ? 'Checking in…' : 'Check in'),
           ),
         ),
         const SizedBox(width: 12),
@@ -241,7 +382,7 @@ class _DealerActions extends StatelessWidget {
           child: FilledButton.icon(
             key: const Key('dealer-new-order'),
             onPressed: () => context.push(
-              '/orders/new?dealerId=${Uri.encodeQueryComponent(dealer.dealerId)}',
+              '/orders/new?dealerId=${Uri.encodeQueryComponent(widget.dealer.dealerId)}',
             ),
             icon: const Icon(Icons.add_shopping_cart),
             label: const Text('New order'),
