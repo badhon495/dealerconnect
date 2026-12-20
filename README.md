@@ -131,9 +131,11 @@ become `null` when unparsable so one bad dealer never blocks the list.
     then pulls dealers + products), and one automatic sync when the dealer table
     is empty on first build.
   - `/dealers/:id` (`DealerDetailScreen`) — dealer info, credit usage bar,
-    available credit, recent orders (status, total, date), "Check in"
-    (placeholder SnackBar until Phase 4) and "New order"
-    (`/orders/new?dealerId=<id>`). Unknown ids show "Dealer not found".
+    available credit, recent orders and payments (status, total, date),
+    "Check in" (geofenced, Phase 4), "New order"
+    (`/orders/new?dealerId=<id>`) and "Collect payment" (amount dialog in Taka,
+    then the wallet sheet; see the Payments section). Unknown ids show
+    "Dealer not found".
   - `/orders` (`OrderListScreen`) — every order newest first with dealer name,
     total and a status chip: Pending (grey), Syncing (blue + spinner), Synced
     (`VBELN <n>`, green), Retrying (amber, attempt number and `next try
@@ -225,3 +227,52 @@ become `null` when unparsable so one bad dealer never blocks the list.
   backoff, concurrent calls, stuck-syncing recovery, creation order, atomic
   order+outbox rollback, dealer-balance reflection after pull) plus the
   lifecycle timer/resume/connectivity triggers.
+
+## Payments
+
+`core/payments/payment_gateway.dart` defines the `PaymentGateway` boundary and
+a sealed `PaymentResult` (`PaymentSuccess(reference)`, `PaymentCancelled`,
+`PaymentFailed(message)`), provided by `paymentGatewayProvider` so tests and the
+app can swap implementations. The demo uses `MockPaymentGateway`: a generic
+"Mobile wallet" bottom sheet (no real brand) with an 11-digit wallet number, a
+4-digit PIN, validation, a one-second processing state, and a `MW########`
+reference. PIN `0000` always fails with "Insufficient wallet balance" so the
+failure path can be shown. No real gateway is called and no credentials exist
+in the app.
+
+After a successful wallet result, `features/payments/` records the payment
+locally: `PaymentRepository.recordPayment` writes a `payments` row (`pending`)
+and a `pending` `outbox_entries` row (`entityType: payment`, `entityId` = the
+payment uuid) in one drift transaction, with the SAP-shaped payload
+`{"KUNNR", "ZZCLIENT_ID", "WRBTR", "ZZREF"}`. The sync engine then pushes it
+through `ErpApi.submitPayment` exactly like an order; the pull that follows
+refreshes the dealer's `SKFOR`, so the outstanding balance drops on screen.
+
+### Plugging in a real tokenized checkout
+
+A real bKash/Nagad-style tokenized checkout would sit behind the same
+`PaymentGateway` interface, but the money-moving steps belong to a backend, not
+the Flutter app:
+
+1. **Create the payment server-side.** The app asks our backend to create a
+   payment for `amountPaisa` + dealer; the backend calls the provider's create
+   API with the merchant credentials and returns a checkout URL (and a provider
+   payment id).
+2. **Open the returned URL** in a webview (Android) or a browser tab/redirect
+   (web). The app never signs provider requests itself.
+3. **Callback/redirect** comes back with a `paymentID` (and status query
+   parameters). The app only forwards that id to our backend.
+4. **Execute the payment server-side** (`execute` with the `paymentID`).
+5. **Verify server-side**: the backend calls the provider's query API to check
+   the final status and amount before trusting anything the client saw.
+6. **Only then record the payment** locally/on the backend and push it to the
+   ERP. A cancelled or failed checkout records nothing.
+
+The provider's *merchant invoice number* is our payment uuid, so a retried
+create/execute can never charge twice: the provider (and our backend) treat the
+same invoice number as the same payment. Gateway secrets (app key, secret,
+username/password) live only on the server because anything shipped in an app
+can be extracted; the app holds at most a short-lived payment id, and every
+amount/status it receives is re-verified server-side before a payment is
+accepted.
+

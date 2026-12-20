@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/sync_status_action.dart';
 import '../../../core/location/location_providers.dart';
 import '../../../core/location/location_service.dart';
+import '../../../core/payments/payment_gateway.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/utils/date.dart';
 import '../../../core/utils/geo.dart';
@@ -15,6 +16,8 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../orders/data/order_repository_impl.dart';
 import '../../orders/domain/order.dart';
+import '../../payments/data/payment_repository_impl.dart';
+import '../../payments/domain/payment.dart';
 import '../../visits/data/visit_repository_impl.dart';
 import '../../visits/domain/check_in_result.dart';
 import '../../visits/domain/visit.dart';
@@ -39,6 +42,13 @@ final dealerOrdersProvider = StreamProvider.family<List<Order>, String>(
 final dealerVisitsProvider = StreamProvider.family<List<Visit>, String>(
   (ref, dealerId) =>
       ref.watch(visitRepositoryProvider).watchVisitsForDealer(dealerId),
+  isAutoDispose: true,
+);
+
+/// The dealer's payments, newest first, read from the local database.
+final dealerPaymentsProvider = StreamProvider.family<List<Payment>, String>(
+  (ref, dealerId) =>
+      ref.watch(paymentRepositoryProvider).watchPaymentsForDealer(dealerId),
   isAutoDispose: true,
 );
 
@@ -91,6 +101,7 @@ class DealerDetailScreen extends ConsumerWidget {
     }
 
     final ordersAsync = ref.watch(dealerOrdersProvider(dealerId));
+    final paymentsAsync = ref.watch(dealerPaymentsProvider(dealerId));
     final visits = ref.watch(dealerVisitsProvider(dealerId)).value;
     final lastVisit = visits == null || visits.isEmpty ? null : visits.first;
     return ListView(
@@ -117,6 +128,13 @@ class DealerDetailScreen extends ConsumerWidget {
         _RecentOrders(
           ordersAsync: ordersAsync,
           onRetry: () => ref.invalidate(dealerOrdersProvider(dealerId)),
+        ),
+        const SizedBox(height: 24),
+        Text('Recent payments', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        _RecentPayments(
+          paymentsAsync: paymentsAsync,
+          onRetry: () => ref.invalidate(dealerPaymentsProvider(dealerId)),
         ),
       ],
     );
@@ -325,6 +343,73 @@ class _DealerActionsState extends ConsumerState<_DealerActions> {
     }
   }
 
+  /// Asks for an amount, runs the gateway, and only records on success.
+  ///
+  /// The payment row is written after the wallet confirms, so a cancelled or
+  /// failed attempt leaves nothing behind.
+  Future<void> _collectPayment() async {
+    final dealer = widget.dealer;
+    final amountPaisa = await showDialog<int>(
+      context: context,
+      builder: (_) => _PaymentAmountDialog(dealer: dealer),
+    );
+    if (amountPaisa == null || !mounted) {
+      return;
+    }
+
+    final result = await ref
+        .read(paymentGatewayProvider)
+        .startPayment(
+          context,
+          amountPaisa: amountPaisa,
+          dealerName: dealer.name,
+        );
+    if (!mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    switch (result) {
+      case PaymentSuccess(:final reference):
+        try {
+          await ref
+              .read(paymentRepositoryProvider)
+              .recordPayment(
+                dealerId: dealer.dealerId,
+                amountPaisa: amountPaisa,
+                method: 'mobile_wallet',
+                reference: reference,
+              );
+        } catch (error, stackTrace) {
+          log('Recording payment failed: $error\n$stackTrace');
+          messenger.showSnackBar(
+            const SnackBar(content: Text('Could not save the payment')),
+          );
+          return;
+        }
+        if (!mounted) {
+          return;
+        }
+        // Try to push right away; offline this just leaves the payment queued.
+        unawaited(
+          ref.read(syncEngineProvider).syncNow().catchError((Object error) {
+            log('Sync after payment failed: $error');
+            return const SyncReport();
+          }),
+        );
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Payment of ${formatPaisa(amountPaisa)} recorded · $reference',
+            ),
+          ),
+        );
+      case PaymentCancelled():
+        break;
+      case PaymentFailed(:final message):
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   void _showLocationProblem(
     ScaffoldMessengerState messenger,
     LocationResult location,
@@ -361,32 +446,44 @@ class _DealerActionsState extends ConsumerState<_DealerActions> {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            key: const Key('dealer-check-in'),
-            onPressed: _checkingIn ? null : _checkIn,
-            icon: _checkingIn
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.location_on_outlined),
-            label: Text(_checkingIn ? 'Checking in…' : 'Check in'),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: FilledButton.icon(
-            key: const Key('dealer-new-order'),
-            onPressed: () => context.push(
-              '/orders/new?dealerId=${Uri.encodeQueryComponent(widget.dealer.dealerId)}',
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('dealer-check-in'),
+                onPressed: _checkingIn ? null : _checkIn,
+                icon: _checkingIn
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.location_on_outlined),
+                label: Text(_checkingIn ? 'Checking in…' : 'Check in'),
+              ),
             ),
-            icon: const Icon(Icons.add_shopping_cart),
-            label: const Text('New order'),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                key: const Key('dealer-new-order'),
+                onPressed: () => context.push(
+                  '/orders/new?dealerId=${Uri.encodeQueryComponent(widget.dealer.dealerId)}',
+                ),
+                icon: const Icon(Icons.add_shopping_cart),
+                label: const Text('New order'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          key: const Key('dealer-collect-payment'),
+          onPressed: _collectPayment,
+          icon: const Icon(Icons.payments_outlined),
+          label: const Text('Collect payment'),
         ),
       ],
     );
@@ -473,6 +570,189 @@ class _OrderStatusChip extends StatelessWidget {
         erpNumber == null || erpNumber.isEmpty ? 'Synced' : 'Synced $erpNumber',
       OrderStatus.retrying => 'Retrying',
       OrderStatus.rejected => 'Rejected',
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: foreground),
+      ),
+    );
+  }
+}
+
+/// Asks for the amount to collect, in Taka, bounded by the outstanding.
+class _PaymentAmountDialog extends StatefulWidget {
+  const _PaymentAmountDialog({required this.dealer});
+
+  final Dealer dealer;
+
+  @override
+  State<_PaymentAmountDialog> createState() => _PaymentAmountDialogState();
+}
+
+class _PaymentAmountDialogState extends State<_PaymentAmountDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final int paisa;
+    try {
+      paisa = parseTakaToPaisa(_controller.text);
+    } on FormatException {
+      setState(() => _error = 'Enter an amount like 1250 or 1250.50');
+      return;
+    }
+    if (paisa <= 0) {
+      setState(() => _error = 'Amount must be more than zero');
+      return;
+    }
+    if (paisa > widget.dealer.outstandingPaisa) {
+      setState(
+        () => _error =
+            'Amount exceeds outstanding '
+            '${formatPaisa(widget.dealer.outstandingPaisa)}',
+      );
+      return;
+    }
+    Navigator.of(context).pop(paisa);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Collect payment'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Outstanding ${formatPaisa(widget.dealer.outstandingPaisa)}'),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('payment-amount'),
+            controller: _controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Amount (Taka)',
+              prefixText: '৳ ',
+              errorText: _error,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('payment-amount-confirm'),
+          onPressed: _submit,
+          child: const Text('Continue'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Up to five newest payments of the dealer, with reference and sync status.
+class _RecentPayments extends StatelessWidget {
+  const _RecentPayments({required this.paymentsAsync, required this.onRetry});
+
+  final AsyncValue<List<Payment>> paymentsAsync;
+  final VoidCallback onRetry;
+
+  /// Number of payments shown before the rep opens a full list.
+  static const int maxPayments = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final payments = paymentsAsync.value;
+    if (payments == null) {
+      if (paymentsAsync.hasError) {
+        return ErrorRetryView(
+          message: 'Could not load this dealer\'s payments.',
+          onRetry: onRetry,
+        );
+      }
+      return const Padding(padding: EdgeInsets.all(24), child: LoadingView());
+    }
+    if (payments.isEmpty) {
+      return const EmptyView(
+        message: 'No payments for this dealer yet',
+        icon: Icons.payments_outlined,
+      );
+    }
+    final recent = payments.take(maxPayments).toList(growable: false);
+    return Column(
+      children: [
+        for (final payment in recent)
+          ListTile(
+            key: Key('dealer-payment-${payment.id}'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(formatPaisa(payment.amountPaisa)),
+            subtitle: Text(
+              '${payment.reference ?? payment.method} · '
+              '${formatShortDate(payment.createdAt)}',
+            ),
+            trailing: _PaymentStatusChip(status: payment.status),
+          ),
+      ],
+    );
+  }
+}
+
+/// Small coloured label showing where a payment is in the sync lifecycle.
+class _PaymentStatusChip extends StatelessWidget {
+  const _PaymentStatusChip({required this.status});
+
+  final PaymentStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final (background, foreground) = switch (status) {
+      PaymentStatus.pending => (
+        colors.surfaceContainerHighest,
+        colors.onSurfaceVariant,
+      ),
+      PaymentStatus.syncing => (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+      ),
+      PaymentStatus.synced => (
+        colors.primaryContainer,
+        colors.onPrimaryContainer,
+      ),
+      PaymentStatus.retrying => (
+        colors.tertiaryContainer,
+        colors.onTertiaryContainer,
+      ),
+      PaymentStatus.rejected => (
+        colors.errorContainer,
+        colors.onErrorContainer,
+      ),
+    };
+    final label = switch (status) {
+      PaymentStatus.pending => 'Pending',
+      PaymentStatus.syncing => 'Syncing',
+      PaymentStatus.synced => 'Synced',
+      PaymentStatus.retrying => 'Retrying',
+      PaymentStatus.rejected => 'Rejected',
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
