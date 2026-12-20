@@ -98,8 +98,13 @@ become `null` when unparsable so one bad dealer never blocks the list.
   `DealerDto`, skips malformed records with a `log()` line instead of failing
   the whole pull, and upserts the rest. Products follow the same pattern
   (`watchProducts(query:)`, `findBySku`, `pullFromErp`).
-- `features/orders/` — read side only for now: `OrderRepository.watchOrdersForDealer`
-  rebuilds orders from `orders` + `order_lines` rows, newest first.
+- `features/orders/` — `OrderRepository` streams orders with their lines
+  (`watchOrdersForDealer`, `watchAllOrders`, `watchOrder`). `placeOrder` validates
+  the cart (non-empty, positive quantities), generates the `clientOrderId`
+  (uuid v4, the ERP idempotency key) once, and in one drift transaction inserts
+  the `orders` row (`pending`), all `order_lines` rows and a `pending`
+  `outbox_entries` row whose `payloadJson` is `orderToSapDto(order)`. Any failure
+  mid-transaction rolls the whole order back.
 - Screens (all read only from the local database; the network only fills it):
   - `/dealers` (`DealerListScreen`) — search by name/area (the text is passed to
     the drift stream), a credit-usage bar per dealer that turns the error colour
@@ -110,6 +115,17 @@ become `null` when unparsable so one bad dealer never blocks the list.
     available credit, recent orders (status, total, date), "Check in"
     (placeholder SnackBar until Phase 4) and "New order"
     (`/orders/new?dealerId=<id>`). Unknown ids show "Dealer not found".
+  - `/orders/new?dealerId=<id>` (`NewOrderScreen`) — the dealer is pre-selected
+    with name and available credit (opened without `dealerId` it shows a dealer
+    dropdown from the local DB). Lines are added via `showProductPicker`, manual
+    SKU entry (`ProductRepository.findBySku`, showing "Unknown product <sku>")
+    or the Scan button (placeholder SnackBar until Phase 4). Each line has a
+    quantity stepper (minimum 1) and remove; adding an existing SKU increments
+    its quantity. Live total via `formatPaisa`; a soft credit warning appears
+    when outstanding + total exceeds the limit but submit stays enabled. Submit
+    is disabled while the cart is empty; on success it shows "Order saved — will
+    sync when online" and goes to `/orders/<clientOrderId>`. Cart state lives in
+    `NewOrderController` (`Notifier<NewOrderState>`), unit-tested.
   - `features/products/presentation/product_picker.dart` — `ProductPicker` and
     `showProductPicker(context)`: a searchable bottom sheet over the local
     catalogue that resolves to the chosen `Product` (used by the order screen

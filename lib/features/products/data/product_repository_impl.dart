@@ -30,7 +30,8 @@ class ProductRepositoryImpl implements ProductRepository {
 
   @override
   Future<Product?> findBySku(String sku) async {
-    final row = await dao.findBySku(sku);
+    // SKUs are stored upper-case; reps often type them in lower case.
+    final row = await dao.findBySku(sku.trim().toUpperCase());
     return row == null ? null : productFromRow(row);
   }
 

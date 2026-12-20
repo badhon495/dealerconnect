@@ -48,4 +48,15 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
           ..orderBy([(t) => OrderingTerm.asc(t.id)]))
         .watch();
   }
+
+  /// Inserts a new order row; used inside the place-order transaction.
+  Future<void> insertOrder(OrdersCompanion order) async {
+    await into(orders).insert(order);
+  }
+
+  /// Inserts all lines of a new order in one batch.
+  Future<void> insertLines(List<OrderLinesCompanion> lines) async {
+    if (lines.isEmpty) return;
+    await batch((b) => b.insertAll(orderLines, lines));
+  }
 }
