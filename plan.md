@@ -105,7 +105,7 @@ Plus: Android APK in GitHub Releases, a README that explains the sync design, an
 - [ ] 7.1 GitHub Actions workflow: on push to `main` → `flutter analyze`, `flutter test`, build web, deploy to GitHub Pages. Separate job builds a release APK as an artifact.
 - [ ] 7.2 **[HUMAN]** Enable GitHub Pages (source: GitHub Actions). Confirm the demo URL loads and refresh on a deep link works.
 - [ ] 7.3 Android release signing: config reads keystore from env/`key.properties` (gitignored). **[HUMAN]** generate the keystore locally; attach the signed APK to a GitHub Release `v1.0.0`.
-- [ ] 7.4 README.md:
+- [x] 7.4 README.md:
   - one-paragraph pitch + demo link + APK link + video link at the top
   - screenshots / GIF (sync flow)
   - "3-minute reviewer tour" (the Definition of Done script)
@@ -149,3 +149,4 @@ Claude Code: append one line per session — date, tasks completed, anything blo
 - 21 Dec 2026: Phase 6 tasks 6.2 and 6.4 ticked (dealer list becomes a 380 px + detail split at ≥900 px, selection via `context.go('/dealers/:id')`, `DealerDetailRoute` keeps the narrow push behaviour and `DealerDetailBody` embeds without its own Scaffold; `/dealers/:id` renders the split on wide screens and "Select a dealer" fills the empty pane; widget tests at 1200×800 and 400×800; removed the unused `PlaceholderScreen` and stale `.gitkeep` files, cleaned README phase references and added a "Future work" section). No commits per reviewer instruction. `dart analyze --fatal-infos` clean, 194 tests pass.
 - 21 Dec 2026 (reviewer): 6.5 generic paint-drop icon via `tool/gen_icons.py` (Pillow, dev-time) for Android mipmaps and web icons/favicon; app name "DealerConnect" on Android, web manifest and title. Wide split view verified at 1280×800 in headless Chrome.
 - 21 Dec 2026 (reviewer): 6.3 coverage (non-generated lines): core/sync 92.7%, core/erp 91.4%, mappers/DTOs 100%, core/utils 98.1%, overall 67%. Added sync classification tests (unauthorized stops the run, reply without VBELN retried, visit/payment retry and reject states) and MockLocationService tests. 199 tests.
+- 21 Dec 2026: Phase 7 task 7.4 ticked (README rewritten in reviewer order: pitch + placeholder links, screenshot placeholders, 3-minute tour mapped to the app's controls, Mermaid architecture + folder overview + stack, offline sync design with outbox/classification/backoff, SAP production notes, payments, testing, running locally, known limitations, future work). Docs only: no code changed; `flutter analyze` clean; `flutter test` not run because a build was running (per reviewer instruction).
