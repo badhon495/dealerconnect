@@ -391,7 +391,9 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Order saved — will sync when online')),
       );
-      context.go('/orders/${order.clientOrderId}');
+      // Replace (not go): routes are flat, so `go` would drop the dealer
+      // screen and Android's back button would then close the app.
+      context.pushReplacement('/orders/${order.clientOrderId}');
     } catch (error, stackTrace) {
       log('Could not save the order: $error\n$stackTrace');
       if (!mounted) {

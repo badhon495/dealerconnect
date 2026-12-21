@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dealerconnect/core/debug/debug_settings.dart';
 import 'package:dealerconnect/core/erp/fake_erp_api.dart';
 import 'package:dealerconnect/core/db/app_database.dart' as database;
@@ -61,13 +63,20 @@ void main() {
     await db.close();
   });
 
+  late GoRouter router;
+
   Widget wrap({String? dealerId, String? from}) {
-    final router = GoRouter(
+    router = GoRouter(
       initialLocation: Uri(
         path: '/orders/new',
         queryParameters: {'dealerId': ?dealerId, 'from': ?from},
       ).toString(),
       routes: [
+        GoRoute(
+          path: '/dealers/:id',
+          builder: (context, state) =>
+              Scaffold(body: Text('Dealer ${state.pathParameters['id']}')),
+        ),
         GoRoute(
           path: '/orders/new',
           builder: (context, state) => NewOrderScreen(
@@ -207,6 +216,37 @@ void main() {
     expect(find.text('Order ${orders.single.id}'), findsOneWidget);
     expect(await db.select(db.orderLines).get(), hasLength(1));
     expect(await db.select(db.outboxEntries).get(), hasLength(1));
+
+    await _disposeTree(tester);
+  });
+
+  testWidgets('after submit, back returns to the screen that opened the order', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(wrap(dealerId: '0000100023'));
+    router.go('/dealers/0000100023');
+    await tester.pumpAndSettle();
+    unawaited(router.push('/orders/new?dealerId=0000100023'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('new-order-sku-field')),
+      'DC-EXT-004',
+    );
+    await tester.tap(find.byKey(const Key('new-order-add-sku')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('new-order-submit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('new-order-submit')));
+    await tester.pumpAndSettle();
+
+    final order = (await db.select(db.orders).get()).single;
+    expect(find.text('Order ${order.id}'), findsOneWidget);
+    // Android's back button pops; the dealer screen must still be there.
+    expect(router.canPop(), isTrue);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Dealer 0000100023'), findsOneWidget);
 
     await _disposeTree(tester);
   });
