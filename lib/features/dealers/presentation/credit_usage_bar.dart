@@ -24,11 +24,15 @@ class CreditUsageBar extends StatelessWidget {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: dealer.creditUsage,
-            minHeight: 6,
-            color: highUsage ? colors.error : colors.primary,
-            backgroundColor: colors.surfaceContainerHighest,
+          // The text below says the same; the bar's own semantics would make a
+          // screen reader announce the whole dealer row as a progress bar.
+          child: ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: dealer.creditUsage,
+              minHeight: 6,
+              color: highUsage ? colors.error : colors.primary,
+              backgroundColor: colors.surfaceContainerHighest,
+            ),
           ),
         ),
         const SizedBox(height: 4),

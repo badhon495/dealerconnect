@@ -144,9 +144,11 @@ class _ProductPickerState extends ConsumerState<ProductPicker> {
       return const LoadingView();
     }
     if (list.isEmpty) {
-      return const Center(
+      return Center(
         child: EmptyView(
-          message: 'No products yet — tap refresh to pull the catalogue',
+          message: _query.trim().isEmpty
+              ? 'No products yet — tap refresh to pull the catalogue'
+              : 'No products match "${_query.trim()}"',
           icon: Icons.inventory_2_outlined,
         ),
       );

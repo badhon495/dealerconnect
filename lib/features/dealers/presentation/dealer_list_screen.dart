@@ -235,8 +235,10 @@ class _DealerListScreenState extends ConsumerState<DealerListScreen> {
     }
     if (list.isEmpty) {
       return _scrollable(
-        const EmptyView(
-          message: 'No dealers yet — pull to refresh',
+        EmptyView(
+          message: _query.trim().isEmpty
+              ? 'No dealers yet — tap the sync button to load them'
+              : 'No dealers match "${_query.trim()}"',
           icon: Icons.storefront_outlined,
         ),
       );

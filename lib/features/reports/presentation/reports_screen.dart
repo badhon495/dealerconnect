@@ -31,15 +31,19 @@ class ReportsScreen extends ConsumerWidget {
       drawer: const AppDrawer(),
       body: report.when(
         loading: () => const LoadingView(),
-        error: (error, stackTrace) => ErrorRetryView(
-          message: 'Could not load reports from this device.',
-          onRetry: () => ref.invalidate(weeklyReportProvider),
+        error: (error, stackTrace) => Center(
+          child: ErrorRetryView(
+            message: 'Could not load reports from this device.',
+            onRetry: () => ref.invalidate(weeklyReportProvider),
+          ),
         ),
         data: (report) => report.hasOrders
             ? _ReportBody(report: report)
-            : const EmptyView(
-                message: 'No orders this week',
-                icon: Icons.bar_chart_outlined,
+            : const Center(
+                child: EmptyView(
+                  message: 'No orders this week',
+                  icon: Icons.bar_chart_outlined,
+                ),
               ),
       ),
     );

@@ -130,7 +130,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('No dealers yet — pull to refresh'), findsOneWidget);
+    expect(find.text('No dealers match "no-such-dealer"'), findsOneWidget);
 
     await _disposeTree(tester);
   });

@@ -130,7 +130,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
     if (list.isEmpty) {
       return const Center(
         child: EmptyView(
-          message: 'No dealers yet — pull to refresh the dealer list first',
+          message: 'No dealers yet — sync the dealer list first',
           icon: Icons.storefront_outlined,
         ),
       );

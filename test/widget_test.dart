@@ -61,9 +61,54 @@ void main() {
         child: const App(),
       ),
     );
+    // The dealer screen must never flash while the session is being restored.
+    for (var frame = 0; frame < 10; frame++) {
+      expect(find.text('Dealers'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
     await tester.pumpAndSettle();
     expect(find.text('DealerConnect'), findsOneWidget);
     expect(find.text('Use demo credentials'), findsOneWidget);
+
+    await _disposeTree(tester);
+  });
+
+  testWidgets('a signed-out rep returns to the opened page after a failed '
+      'and then a good login', (WidgetTester tester) async {
+    const settings = DebugSettings(minLatencyMs: 0, maxLatencyMs: 0);
+    tester.platformDispatcher.defaultRouteNameTestValue = '/reports';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          erpApiProvider.overrideWithValue(
+            FakeErpApi(settings: () => settings, delay: _noDelay),
+          ),
+          tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+        ],
+        child: const App(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('login-email')), 'x@y.z');
+    await tester.enterText(find.byKey(const Key('login-password')), 'bad');
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid email or password'), findsOneWidget);
+    expect(find.text('x@y.z'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('login-email')), 'x@y');
+    await tester.pump();
+    expect(find.text('Invalid email or password'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('login-demo-credentials')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Reports'), findsOneWidget);
+    expect(find.text('No orders this week'), findsOneWidget);
 
     await _disposeTree(tester);
   });

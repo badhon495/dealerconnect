@@ -2,7 +2,7 @@
 
 DealerConnect is an offline-first field sales app for a paint distributor in Bangladesh: a sales rep visits dealers, checks in with GPS, takes orders even with no network, scans product QR codes, records payments and syncs everything to a SAP-style ERP when the connection returns. It is a portfolio project built to show Flutter, Riverpod, drift, go_router and offline-sync design; all companies, dealers and products are invented, and there is no real backend.
 
-**[Download the Android APK](https://github.com/badhon495/dealerconnect/releases/download/V0.1/app-release.apk)** (V0.1 pre-release, 77 MB) · [All releases](https://github.com/badhon495/dealerconnect/releases)
+**[Open the live demo](https://badhon495.github.io/dealerconnect/)** · **[Download the Android APK](https://github.com/badhon495/dealerconnect/releases/download/V0.1/app-release.apk)** (V0.1 pre-release, 77 MB) · [All releases](https://github.com/badhon495/dealerconnect/releases)
 
 ## Screenshots
 

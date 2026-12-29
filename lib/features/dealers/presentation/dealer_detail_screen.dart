@@ -544,6 +544,7 @@ class _RecentOrders extends StatelessWidget {
             title: Text(formatPaisa(order.totalPaisa)),
             subtitle: Text(formatShortDate(order.createdAt)),
             trailing: _OrderStatusChip(order: order),
+            onTap: () => context.push('/orders/${order.clientOrderId}'),
           ),
       ],
     );
@@ -625,7 +626,8 @@ class _PaymentAmountDialogState extends State<_PaymentAmountDialog> {
   void _submit() {
     final int paisa;
     try {
-      paisa = parseTakaToPaisa(_controller.text);
+      // The app prints amounts as 10,000.50, so accept them typed that way.
+      paisa = parseTakaToPaisa(_controller.text.replaceAll(',', ''));
     } on FormatException {
       setState(() => _error = 'Enter an amount like 1250 or 1250.50');
       return;
@@ -664,6 +666,7 @@ class _PaymentAmountDialogState extends State<_PaymentAmountDialog> {
               labelText: 'Amount (Taka)',
               prefixText: '৳ ',
               errorText: _error,
+              errorMaxLines: 3,
               border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) => _submit(),
