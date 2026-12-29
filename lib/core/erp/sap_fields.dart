@@ -77,3 +77,15 @@ double? sapCoordinate(Object? value) {
   }
   return null;
 }
+
+/// Reads unrestricted stock (`LABST`, e.g. "120.000") as whole packs.
+///
+/// Missing or unparsable is null ("unknown"), never 0, so a bad value cannot
+/// make a product look sold out. SAP can report negative stock; that is 0.
+int? sapStock(Object? value) {
+  final parsed = double.tryParse(sapOptionalText(value) ?? '');
+  if (parsed == null || !parsed.isFinite) {
+    return null;
+  }
+  return parsed < 0 ? 0 : parsed.floor();
+}

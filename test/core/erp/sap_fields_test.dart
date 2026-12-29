@@ -72,4 +72,14 @@ void main() {
       }
     });
   });
+
+  test('sapStock reads whole packs and keeps bad values unknown', () {
+    expect(sapStock('120.000'), 120);
+    expect(sapStock(7), 7);
+    expect(sapStock('0.000'), 0);
+    expect(sapStock('-4.000'), 0);
+    for (final unknown in <Object?>[null, '', 'many', 'NaN']) {
+      expect(sapStock(unknown), isNull, reason: '$unknown');
+    }
+  });
 }

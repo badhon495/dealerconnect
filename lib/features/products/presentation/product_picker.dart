@@ -159,7 +159,19 @@ class _ProductPickerState extends ConsumerState<ProductPicker> {
         return ListTile(
           key: Key('product-${product.sku}'),
           title: Text(product.name),
-          subtitle: Text('${product.sku} • per ${product.unit}'),
+          subtitle: Text.rich(
+            TextSpan(
+              text: '${product.sku} • per ${product.unit} • ',
+              children: [
+                TextSpan(
+                  text: product.stockLabel,
+                  style: product.stock == 0
+                      ? TextStyle(color: Theme.of(context).colorScheme.error)
+                      : null,
+                ),
+              ],
+            ),
+          ),
           trailing: Text(
             formatPaisa(product.pricePaisa),
             style: Theme.of(context).textTheme.bodyMedium,

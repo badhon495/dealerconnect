@@ -56,7 +56,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(QueryExecutor executor) : super(executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(products, products.stock);
+      }
+    },
+  );
 
   /// Deletes every business row (orders, lines, visits, payments, outbox,
   /// dealers, products and sync metadata) in one transaction.

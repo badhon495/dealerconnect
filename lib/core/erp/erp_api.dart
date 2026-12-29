@@ -46,7 +46,8 @@ abstract class ErpApi {
   /// Real service: `GET /sap/opu/odata/sap/ZDC_SRV/ProductSet?$top=1000&$skip=0`
   /// (optionally `$filter=MATNR eq '...'` or `substringof(...)`), paging
   /// through `d.__next`. Returns `{"d": {"results": [...]}}` of Material
-  /// records (`MATNR`, `MAKTX`, `MEINS`, `NETPR`, `ZZQR`).
+  /// records (`MATNR`, `MAKTX`, `MEINS`, `NETPR`, `LABST`,
+  /// `ZZQR`).
   Future<Map<String, Object?>> fetchProducts();
 
   /// Submits a new sales order.

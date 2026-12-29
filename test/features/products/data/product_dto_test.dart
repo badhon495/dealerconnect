@@ -17,6 +17,7 @@ void main() {
       final product = dto.toDomain();
       expect(product.sku, 'DC-EXT-001');
       expect(product.pricePaisa, 42000);
+      expect(product.stock, 240);
     });
 
     test('parses every seed product', () {
@@ -103,6 +104,7 @@ void main() {
       expect(companion.unit.value, 'L');
       expect(companion.pricePaisa.value, 42000);
       expect(companion.qrPayload.value, 'DC-EXT-001');
+      expect(companion.stock.value, 240);
 
       final product = productFromRow(
         const db.Product(
@@ -111,6 +113,7 @@ void main() {
           unit: 'L',
           pricePaisa: 42000,
           qrPayload: 'DC-EXT-001',
+          stock: 240,
         ),
       );
 
@@ -119,6 +122,7 @@ void main() {
       expect(product.unit, 'L');
       expect(product.pricePaisa, 42000);
       expect(product.qrPayload, 'DC-EXT-001');
+      expect(product.stock, 240);
     });
 
     test('row fallback fills null unit with PC and null QR with the SKU', () {
@@ -132,6 +136,7 @@ void main() {
 
       expect(product.unit, ProductDto.defaultUnit);
       expect(product.qrPayload, 'DC-TEST-001');
+      expect(product.stockLabel, 'Stock unknown');
     });
   });
 }

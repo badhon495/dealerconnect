@@ -33,6 +33,9 @@ class Products extends Table {
   IntColumn get pricePaisa => integer()();
   TextColumn get qrPayload => text().nullable()();
 
+  /// Packs in stock at the last pull; null when not known yet.
+  IntColumn get stock => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {sku};
 }

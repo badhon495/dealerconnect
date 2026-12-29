@@ -568,6 +568,15 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _stockMeta = const VerificationMeta('stock');
+  @override
+  late final GeneratedColumn<int> stock = GeneratedColumn<int>(
+    'stock',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     sku,
@@ -575,6 +584,7 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
     unit,
     pricePaisa,
     qrPayload,
+    stock,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -624,6 +634,12 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
         qrPayload.isAcceptableOrUnknown(data['qr_payload']!, _qrPayloadMeta),
       );
     }
+    if (data.containsKey('stock')) {
+      context.handle(
+        _stockMeta,
+        stock.isAcceptableOrUnknown(data['stock']!, _stockMeta),
+      );
+    }
     return context;
   }
 
@@ -653,6 +669,10 @@ class $ProductsTable extends Products with TableInfo<$ProductsTable, Product> {
         DriftSqlType.string,
         data['${effectivePrefix}qr_payload'],
       ),
+      stock: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stock'],
+      ),
     );
   }
 
@@ -669,12 +689,16 @@ class Product extends DataClass implements Insertable<Product> {
   final String? unit;
   final int pricePaisa;
   final String? qrPayload;
+
+  /// Packs in stock at the last pull; null when not known yet.
+  final int? stock;
   const Product({
     required this.sku,
     required this.name,
     this.unit,
     required this.pricePaisa,
     this.qrPayload,
+    this.stock,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -688,6 +712,9 @@ class Product extends DataClass implements Insertable<Product> {
     if (!nullToAbsent || qrPayload != null) {
       map['qr_payload'] = Variable<String>(qrPayload);
     }
+    if (!nullToAbsent || stock != null) {
+      map['stock'] = Variable<int>(stock);
+    }
     return map;
   }
 
@@ -700,6 +727,9 @@ class Product extends DataClass implements Insertable<Product> {
       qrPayload: qrPayload == null && nullToAbsent
           ? const Value.absent()
           : Value(qrPayload),
+      stock: stock == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stock),
     );
   }
 
@@ -714,6 +744,7 @@ class Product extends DataClass implements Insertable<Product> {
       unit: serializer.fromJson<String?>(json['unit']),
       pricePaisa: serializer.fromJson<int>(json['pricePaisa']),
       qrPayload: serializer.fromJson<String?>(json['qrPayload']),
+      stock: serializer.fromJson<int?>(json['stock']),
     );
   }
   @override
@@ -725,6 +756,7 @@ class Product extends DataClass implements Insertable<Product> {
       'unit': serializer.toJson<String?>(unit),
       'pricePaisa': serializer.toJson<int>(pricePaisa),
       'qrPayload': serializer.toJson<String?>(qrPayload),
+      'stock': serializer.toJson<int?>(stock),
     };
   }
 
@@ -734,12 +766,14 @@ class Product extends DataClass implements Insertable<Product> {
     Value<String?> unit = const Value.absent(),
     int? pricePaisa,
     Value<String?> qrPayload = const Value.absent(),
+    Value<int?> stock = const Value.absent(),
   }) => Product(
     sku: sku ?? this.sku,
     name: name ?? this.name,
     unit: unit.present ? unit.value : this.unit,
     pricePaisa: pricePaisa ?? this.pricePaisa,
     qrPayload: qrPayload.present ? qrPayload.value : this.qrPayload,
+    stock: stock.present ? stock.value : this.stock,
   );
   Product copyWithCompanion(ProductsCompanion data) {
     return Product(
@@ -750,6 +784,7 @@ class Product extends DataClass implements Insertable<Product> {
           ? data.pricePaisa.value
           : this.pricePaisa,
       qrPayload: data.qrPayload.present ? data.qrPayload.value : this.qrPayload,
+      stock: data.stock.present ? data.stock.value : this.stock,
     );
   }
 
@@ -760,13 +795,15 @@ class Product extends DataClass implements Insertable<Product> {
           ..write('name: $name, ')
           ..write('unit: $unit, ')
           ..write('pricePaisa: $pricePaisa, ')
-          ..write('qrPayload: $qrPayload')
+          ..write('qrPayload: $qrPayload, ')
+          ..write('stock: $stock')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(sku, name, unit, pricePaisa, qrPayload);
+  int get hashCode =>
+      Object.hash(sku, name, unit, pricePaisa, qrPayload, stock);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -775,7 +812,8 @@ class Product extends DataClass implements Insertable<Product> {
           other.name == this.name &&
           other.unit == this.unit &&
           other.pricePaisa == this.pricePaisa &&
-          other.qrPayload == this.qrPayload);
+          other.qrPayload == this.qrPayload &&
+          other.stock == this.stock);
 }
 
 class ProductsCompanion extends UpdateCompanion<Product> {
@@ -784,6 +822,7 @@ class ProductsCompanion extends UpdateCompanion<Product> {
   final Value<String?> unit;
   final Value<int> pricePaisa;
   final Value<String?> qrPayload;
+  final Value<int?> stock;
   final Value<int> rowid;
   const ProductsCompanion({
     this.sku = const Value.absent(),
@@ -791,6 +830,7 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     this.unit = const Value.absent(),
     this.pricePaisa = const Value.absent(),
     this.qrPayload = const Value.absent(),
+    this.stock = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProductsCompanion.insert({
@@ -799,6 +839,7 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     this.unit = const Value.absent(),
     required int pricePaisa,
     this.qrPayload = const Value.absent(),
+    this.stock = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : sku = Value(sku),
        name = Value(name),
@@ -809,6 +850,7 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     Expression<String>? unit,
     Expression<int>? pricePaisa,
     Expression<String>? qrPayload,
+    Expression<int>? stock,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -817,6 +859,7 @@ class ProductsCompanion extends UpdateCompanion<Product> {
       if (unit != null) 'unit': unit,
       if (pricePaisa != null) 'price_paisa': pricePaisa,
       if (qrPayload != null) 'qr_payload': qrPayload,
+      if (stock != null) 'stock': stock,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -827,6 +870,7 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     Value<String?>? unit,
     Value<int>? pricePaisa,
     Value<String?>? qrPayload,
+    Value<int?>? stock,
     Value<int>? rowid,
   }) {
     return ProductsCompanion(
@@ -835,6 +879,7 @@ class ProductsCompanion extends UpdateCompanion<Product> {
       unit: unit ?? this.unit,
       pricePaisa: pricePaisa ?? this.pricePaisa,
       qrPayload: qrPayload ?? this.qrPayload,
+      stock: stock ?? this.stock,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -857,6 +902,9 @@ class ProductsCompanion extends UpdateCompanion<Product> {
     if (qrPayload.present) {
       map['qr_payload'] = Variable<String>(qrPayload.value);
     }
+    if (stock.present) {
+      map['stock'] = Variable<int>(stock.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -871,6 +919,7 @@ class ProductsCompanion extends UpdateCompanion<Product> {
           ..write('unit: $unit, ')
           ..write('pricePaisa: $pricePaisa, ')
           ..write('qrPayload: $qrPayload, ')
+          ..write('stock: $stock, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4061,6 +4110,7 @@ typedef $$ProductsTableCreateCompanionBuilder = ProductsCompanion Function({
   Value<String?> unit,
   required int pricePaisa,
   Value<String?> qrPayload,
+  Value<int?> stock,
   Value<int> rowid,
 });
 typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
@@ -4069,6 +4119,7 @@ typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
   Value<String?> unit,
   Value<int> pricePaisa,
   Value<String?> qrPayload,
+  Value<int?> stock,
   Value<int> rowid,
 });
 
@@ -4103,6 +4154,11 @@ class $$ProductsTableFilterComposer
 
   ColumnFilters<String> get qrPayload => $composableBuilder(
     column: $table.qrPayload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stock => $composableBuilder(
+    column: $table.stock,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4140,6 +4196,11 @@ class $$ProductsTableOrderingComposer
     column: $table.qrPayload,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get stock => $composableBuilder(
+    column: $table.stock,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProductsTableAnnotationComposer
@@ -4167,6 +4228,9 @@ class $$ProductsTableAnnotationComposer
 
   GeneratedColumn<String> get qrPayload =>
       $composableBuilder(column: $table.qrPayload, builder: (column) => column);
+
+  GeneratedColumn<int> get stock =>
+      $composableBuilder(column: $table.stock, builder: (column) => column);
 }
 
 class $$ProductsTableTableManager
@@ -4202,6 +4266,7 @@ class $$ProductsTableTableManager
                 Value<String?> unit = const Value.absent(),
                 Value<int> pricePaisa = const Value.absent(),
                 Value<String?> qrPayload = const Value.absent(),
+                Value<int?> stock = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion(
                 sku: sku,
@@ -4209,6 +4274,7 @@ class $$ProductsTableTableManager
                 unit: unit,
                 pricePaisa: pricePaisa,
                 qrPayload: qrPayload,
+                stock: stock,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4218,6 +4284,7 @@ class $$ProductsTableTableManager
                 Value<String?> unit = const Value.absent(),
                 required int pricePaisa,
                 Value<String?> qrPayload = const Value.absent(),
+                Value<int?> stock = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion.insert(
                 sku: sku,
@@ -4225,6 +4292,7 @@ class $$ProductsTableTableManager
                 unit: unit,
                 pricePaisa: pricePaisa,
                 qrPayload: qrPayload,
+                stock: stock,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

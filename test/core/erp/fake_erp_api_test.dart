@@ -107,6 +107,46 @@ void main() {
     });
   });
 
+  group('submitOrder stock', () {
+    Future<Object?> stock() async =>
+        unwrapList(await api.fetchProducts())
+            .firstWhere((product) => product['MATNR'] == 'DC-EXT-004')['LABST'];
+
+    test('a replayed order takes stock only once', () async {
+      expect(await stock(), '180.000');
+      settings = const DebugSettings(timeoutAfterCommit: true);
+      await expectLater(
+        api.submitOrder(_orderDto(), idempotencyKey: 'stock-1'),
+        throwsA(isA<ApiException>()),
+      );
+      settings = const DebugSettings();
+      await api.submitOrder(_orderDto(), idempotencyKey: 'stock-1');
+
+      expect(await stock(), '177.000');
+    });
+
+    test('a rejected order leaves stock alone', () async {
+      await expectLater(
+        api.submitOrder(
+          _orderDto(dealerId: '0000100023', quantity: '10'),
+          idempotencyKey: 'stock-2',
+        ),
+        throwsA(isA<ApiException>()),
+      );
+
+      expect(await stock(), '180.000');
+    });
+
+    test('an order above stock is accepted and stock stops at 0', () async {
+      await api.submitOrder(
+        _orderDto(quantity: '200'),
+        idempotencyKey: 'stock-3',
+      );
+
+      expect(await stock(), '0.000');
+    });
+  });
+
   group('submitOrder validation', () {
     test(
       'rejects an order above the credit limit and keeps the balance',

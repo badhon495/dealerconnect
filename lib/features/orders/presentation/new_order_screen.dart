@@ -496,6 +496,14 @@ class _OrderLineCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final controller = ref.read(newOrderControllerProvider.notifier);
+    // Read live rather than stored on the line, so a sync updates it.
+    final product = ref
+        .watch(productListProvider(''))
+        .value
+        ?.where((product) => product.sku == line.sku)
+        .firstOrNull;
+    final stock = product?.stock;
+    final exceedsStock = stock != null && line.quantity > stock;
     return Card(
       key: Key('new-order-line-${line.sku}'),
       margin: const EdgeInsets.only(bottom: 8),
@@ -519,6 +527,19 @@ class _OrderLineCard extends ConsumerWidget {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      if (product != null)
+                        Text(
+                          exceedsStock
+                              ? '${product.stockLabel} — the rest will be '
+                                    'backordered'
+                              : product.stockLabel,
+                          key: Key('new-order-stock-${line.sku}'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: exceedsStock
+                                ? theme.colorScheme.error
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                     ],
                   ),
                 ),

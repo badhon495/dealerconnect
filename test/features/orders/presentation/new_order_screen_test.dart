@@ -49,12 +49,14 @@ void main() {
         name: 'MonsoonShield Exterior Emulsion 1L',
         unit: const Value('L'),
         pricePaisa: 42000,
+        stock: const Value(1),
       ),
       database.ProductsCompanion.insert(
         sku: 'DC-EXT-004',
         name: 'MonsoonShield Exterior Emulsion 4L',
         unit: const Value('L'),
         pricePaisa: 158000,
+        stock: const Value(0),
       ),
     ]);
   });
@@ -235,7 +237,11 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('new-order-add-sku')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('new-order-submit')));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('new-order-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('new-order-submit')));
     await tester.pumpAndSettle();
@@ -247,6 +253,41 @@ void main() {
     router.pop();
     await tester.pumpAndSettle();
     expect(find.text('Dealer 0000100023'), findsOneWidget);
+
+    await _disposeTree(tester);
+  });
+
+  testWidgets('shows stock in the picker and warns above stock on the line', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(wrap(dealerId: '0000100024'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('new-order-add-product')));
+    await tester.pumpAndSettle();
+    expect(find.text('DC-EXT-004 • per L • Out of stock'), findsOneWidget);
+    await tester.tap(find.text('DC-EXT-001 • per L • 1 in stock'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 in stock'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('new-order-increment-DC-EXT-001')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('1 in stock — the rest will be backordered'),
+      findsOneWidget,
+    );
+    // Only a warning: the ERP decides, so the order can still be placed.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('new-order-submit')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('new-order-submit')))
+          .onPressed,
+      isNotNull,
+    );
 
     await _disposeTree(tester);
   });

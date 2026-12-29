@@ -16,6 +16,7 @@ class ProductDto {
     required this.unit,
     required this.pricePaisa,
     required this.qrPayload,
+    this.stock,
   });
 
   /// Unit assumed when SAP has no base unit of measure for a material.
@@ -33,6 +34,7 @@ class ProductDto {
       unit: sapOptionalText(sap['MEINS']) ?? defaultUnit,
       pricePaisa: sapAmountPaisa(sap['NETPR'], 'NETPR'),
       qrPayload: sapOptionalText(sap['ZZQR']) ?? sku,
+      stock: sapStock(sap['LABST']),
     );
   }
 
@@ -51,6 +53,9 @@ class ProductDto {
   /// QR payload (`ZZQR`); defaults to [sku] so scanning and typing agree.
   final String qrPayload;
 
+  /// Unrestricted stock (`LABST`) in whole packs; null when not known.
+  final int? stock;
+
   /// Converts to the model the catalogue and order picker use.
   Product toDomain() {
     return Product(
@@ -59,6 +64,7 @@ class ProductDto {
       unit: unit,
       pricePaisa: pricePaisa,
       qrPayload: qrPayload,
+      stock: stock,
     );
   }
 
@@ -70,6 +76,7 @@ class ProductDto {
       unit: Value(unit),
       pricePaisa: pricePaisa,
       qrPayload: Value(qrPayload),
+      stock: Value(stock),
     );
   }
 }
@@ -85,5 +92,6 @@ Product productFromRow(db.Product row) {
     unit: row.unit ?? ProductDto.defaultUnit,
     pricePaisa: row.pricePaisa,
     qrPayload: row.qrPayload ?? row.sku,
+    stock: row.stock,
   );
 }

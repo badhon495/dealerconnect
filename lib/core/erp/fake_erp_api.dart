@@ -7,6 +7,7 @@ import '../utils/money.dart';
 import 'api_exception.dart';
 import 'erp_api.dart';
 import 'odata.dart';
+import 'sap_fields.dart';
 import 'seed/seed_dealers.dart';
 import 'seed/seed_products.dart';
 
@@ -132,6 +133,7 @@ class FakeErpApi implements ErpApi {
     _nextOrderNumber++;
     _orderNumbers[idempotencyKey] = vbeln;
     dealer['SKFOR'] = formatPaisaAsSapAmount(outstanding + total);
+    _deductStock(orderDto['to_Items']! as List);
 
     // The order is committed at this point; the timeout only hides the reply.
     if (settings().timeoutAfterCommit) {
@@ -255,6 +257,20 @@ class FakeErpApi implements ErpApi {
     }
     if (current.failureRate > 0 && _random.nextDouble() < current.failureRate) {
       throw ApiException.server(503);
+    }
+  }
+
+  /// Takes the ordered packs out of stock; a shortfall is a backorder, so the
+  /// order is still accepted and stock stops at 0.
+  void _deductStock(List<Object?> items) {
+    for (final item in items.cast<Map<Object?, Object?>>()) {
+      for (final product in _products) {
+        if (product['MATNR'] == item['MATNR']) {
+          final left =
+              sapStock(product['LABST'])! - _parseQuantity(item['KWMENG']);
+          product['LABST'] = '${left < 0 ? 0 : left}.000';
+        }
+      }
     }
   }
 
