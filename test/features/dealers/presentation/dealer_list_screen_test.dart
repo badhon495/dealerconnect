@@ -88,6 +88,21 @@ void main() {
     await _disposeTree(tester);
   });
 
+  testWidgets('the first load shows a spinner, not an empty hint', (
+    WidgetTester tester,
+  ) async {
+    await db.delete(db.dealers).go();
+    await tester.pumpWidget(wrap());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+
+    expect(find.textContaining('No dealers yet'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+
+    await _disposeTree(tester);
+  });
+
   testWidgets('typing in the search field filters by name', (
     WidgetTester tester,
   ) async {

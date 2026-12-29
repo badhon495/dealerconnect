@@ -62,12 +62,18 @@ class _DealerListScreenState extends ConsumerState<DealerListScreen> {
   final _searchController = TextEditingController();
   String _query = '';
   bool _autoPullStarted = false;
+  bool _firstPullDone = false;
 
   @override
   void initState() {
     super.initState();
     // A fresh install has an empty table, so pull once after the first frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _pullIfEmpty());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _pullIfEmpty();
+      if (mounted) {
+        setState(() => _firstPullDone = true);
+      }
+    });
   }
 
   @override
@@ -232,6 +238,10 @@ class _DealerListScreenState extends ConsumerState<DealerListScreen> {
               )
             : const LoadingView(),
       );
+    }
+    // First login: the dealers are on their way, so do not claim there are none.
+    if (list.isEmpty && _query.trim().isEmpty && !_firstPullDone) {
+      return _scrollable(const LoadingView());
     }
     if (list.isEmpty) {
       return _scrollable(

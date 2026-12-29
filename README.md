@@ -240,7 +240,7 @@ The provider's *merchant invoice number* is our payment uuid, so a retried creat
 - **Unit tests** for the sync engine (offline → synced, timeout-after-commit idempotency, credit-limit rejection, unauthorized stops the run, reply without `VBELN` retried, visit/payment retry and reject states, fake-clock backoff, concurrent calls, stuck-`syncing` recovery, creation order, atomic order + outbox rollback, dealer-balance reflection after pull), backoff, sync triggers, `FakeErpApi`, OData helpers, DTO mappers, repositories against an in-memory drift database, and the money/geo/date utilities.
 - **Fake clock and in-memory drift**: `Clock` is injected everywhere time matters (backoff, expiry, timestamps) and repositories run on an in-memory database, so tests never sleep or touch disk.
 - **Widget tests** for login, the dealer list (seeded rows + search), the new-order cart, order status chips, the sync lifecycle triggers, the wide split view and the payment sheet. `test/` mirrors `lib/`.
-- **Coverage** (non-generated lines, `flutter test --coverage`): `core/sync` 92.7%, `core/erp` 91.4%, mappers/DTOs 100%, `core/utils` 98.1%, overall 67% (measured before stock levels were added). 206 tests.
+- **Coverage** (non-generated lines, `flutter test --coverage`): `core/sync` 92.7%, `core/erp` 91.4%, mappers/DTOs 100%, `core/utils` 98.1%, overall 67% (measured before stock levels were added). 208 tests.
 
 Commands:
 
