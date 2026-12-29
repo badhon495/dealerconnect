@@ -22,8 +22,4 @@ class AuthSession {
 
   /// Whether the access token has expired at [now].
   bool isExpiredAt(DateTime now) => !now.isBefore(expiresAt);
-
-  @override
-  String toString() =>
-      'AuthSession(accessToken: $accessToken, expiresAt: $expiresAt)';
 }

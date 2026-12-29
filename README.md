@@ -6,7 +6,7 @@ DealerConnect is an offline-first field sales app for a paint distributor in Ban
 
 ## Screenshots
 
-<img src="docs/icon.png" alt="DealerConnect app icon" width="64">
+<img src="web/icons/Icon-512.png" alt="DealerConnect app icon" width="64">
 
 | Login | Dealers | Rejected order | Offline queue |
 |---|---|---|---|
@@ -22,7 +22,7 @@ Wide layout (900 px and wider):
 
 ## 3-minute reviewer tour
 
-The seven Definition-of-Done steps, as clicks in this app. Do the whole tour in **one browser tab**: the fake ERP keeps its state in page memory, so a reload starts it fresh.
+The main flow in seven steps. Do the whole tour in **one browser tab**: the fake ERP keeps its state in page memory, so a reload starts it fresh.
 
 1. **Log in.** On the login screen tap **Use demo credentials** (it fills `rep@demo.com` / `demo1234`) and tap **Sign in**.
 2. **Teleport to a dealer and check in.** Open the drawer → **Demo controls** → **Teleport to dealer…** → **Banani Decor House**. Go to **Dealers** → **Banani Decor House** and tap **Check in**: "Checked in (0 m from dealer)". Back in Demo controls tap **Teleport 3 km away from…** → **Banani Decor House**, return to the dealer and tap **Check in** again: "You are 3.0 km from this dealer — move within 200 m to check in".

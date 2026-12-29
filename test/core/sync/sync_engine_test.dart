@@ -465,7 +465,7 @@ void main() {
   test(
     'order and outbox entry are written atomically (collision rolls back)',
     () async {
-      // The order repository test covers this too; kept here as the Phase 3.8
+      // The order repository test covers this too; kept here as the
       // sync-engine reference check.
       const collisionId = 'colliding-id';
       await db.outboxDao.insertEntry(

@@ -80,9 +80,6 @@ class SyncEngine {
   final StreamController<bool> _syncingController =
       StreamController<bool>.broadcast();
 
-  /// Whether a sync run is in progress right now.
-  bool get isSyncingNow => _syncing;
-
   /// Emits the current run state first, then every change.
   ///
   /// Replaying the current value means a listener that subscribes mid-run

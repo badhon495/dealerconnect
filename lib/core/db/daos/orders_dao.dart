@@ -105,14 +105,6 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         .get();
   }
 
-  /// Streams the lines of [orderId] in insertion order.
-  Stream<List<OrderLine>> watchLines(String orderId) {
-    return (select(orderLines)
-          ..where((t) => t.orderId.equals(orderId))
-          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
-        .watch();
-  }
-
   /// Inserts a new order row; used inside the place-order transaction.
   Future<void> insertOrder(OrdersCompanion order) async {
     await into(orders).insert(order);

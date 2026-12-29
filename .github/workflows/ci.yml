@@ -101,7 +101,7 @@ jobs:
 
       - run: flutter pub get
 
-      # Task 7.3 adds release signing: android/app/build.gradle.kts reads
+      # Release signing: android/app/build.gradle.kts reads
       # key.properties (or CI env secrets) for the keystore and falls back to
       # debug signing when it is absent, so this build works unsigned today.
       - run: flutter build apk --release
